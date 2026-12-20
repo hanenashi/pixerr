@@ -3,8 +3,11 @@ const $ = id => document.getElementById(id);
 const alphabet = "0123456789ABCDEFG";
 const m2Palette = ["#202d35","#264858","#2a6877","#429091","#6fb8a8","#a6dbc2",
   "#914336","#c46b43","#eba55d","#f7ddaa","#fff4d8","#815f48"];
-let capabilities, experiment = null, selectedId = null, upload = null;
-let uploadUrl = null, polling = false, pending = false, palette = [...m2Palette];
+let capabilities, experiment = null, selectedId = null;
+let draftId = null, palette = [], locks = [], setupVersion = 0, paletteVersion = 0;
+let setupLoading = false, suggesting = false, previewReady = false, previewVersion = 0;
+let previewTimer, previewInFlight = false, polling = false, pending = false;
+let desiredCount = 12;
 let candidateReady = false, candidateUrl = "";
 
 async function api(route, data) {
@@ -57,17 +60,31 @@ function jobUsage(job) {
     usage?.cached_input_tokens !== undefined ? `cached ${usage.cached_input_tokens}` : "",
     usage?.reasoning_output_tokens !== undefined ? `reasoning ${usage.reasoning_output_tokens}` : ""].filter(Boolean).join(" · ");
 }
+function discardDraft(id) {
+  if (id) api(`/api/setup/${id}/discard`, {}).catch(() => {});
+}
 function resetSetup() {
-  experiment = null; selectedId = null; upload = null; candidateReady = false; candidateUrl = "";
+  setupVersion++; paletteVersion++; previewVersion++;
+  clearTimeout(previewTimer);
+  discardDraft(draftId);
+  draftId = null; palette = []; locks = []; setupLoading = false; suggesting = false; previewReady = false;
+  experiment = null; selectedId = null; candidateReady = false; candidateUrl = "";
   $("setup-form").hidden = false; $("fixed-settings").hidden = true;
   $("setup-panel").open = true; $("experiment-list").value = "";
   $("name").value = ""; $("upload").value = ""; $("upload-name").textContent = "No reference selected";
   $("upload-preview").hidden = true; $("upload-placeholder").hidden = false;
-  if (uploadUrl) URL.revokeObjectURL(uploadUrl);
-  uploadUrl = null;
+  $("upload-preview").removeAttribute("src");
+  $("setup-reference").removeAttribute("src");
+  $("setup-baseline").removeAttribute("src"); $("setup-baseline").hidden = true;
+  $("setup-inline-preview").hidden = true; $("setup-mini-baseline").removeAttribute("src");
+  $("setup-baseline-placeholder").hidden = false;
   $("size").value = "32"; $("framing").value = "match"; $("instructions").value = capabilities.default_direction;
-  palette = [...m2Palette]; renderPalette();
-  $("comparison-empty").hidden = false; $("comparison-content").hidden = true;
+  const savedCount = Number(localStorage.getItem("pixerr-colour-count"));
+  desiredCount = Number.isInteger(savedCount) && savedCount >= 4 && savedCount <= 16 ? savedCount : 12;
+  $("color-count").value = String(desiredCount); renderPalette();
+  $("palette-status").textContent = "Load a reference for source-derived colours.";
+  $("comparison-empty").hidden = false; $("comparison-content").hidden = true; $("zoom-controls").hidden = true;
+  $("setup-preview-content").hidden = true;
   $("artist-controls").hidden = true; $("experiment-title").textContent = "Comparison";
   $("experiment-subtitle").textContent = "Create an experiment to start comparing artwork.";
   $("history-list").replaceChildren(); $("history-empty").hidden = false; $("rating-form").hidden = true;
@@ -75,28 +92,201 @@ function resetSetup() {
   $("include-source").checked = false; localStorage.removeItem("pixerr-experiment");
   error(); updateControls();
 }
+function hexColor(rgba) {
+  return "#" + rgba.slice(0,3).map(channel => channel.toString(16).padStart(2,"0")).join("");
+}
+function rgbaColor(color) {
+  return [1,3,5].map(i => parseInt(color.slice(i,i+2),16)).concat(255);
+}
 function renderPalette() {
   const target = $("palette");
   target.replaceChildren(item("span", "0", "swatch checker"));
   palette.forEach((color, index) => {
+    const group = item("div", undefined, "swatch-editor" + (locks[index] ? " locked" : ""));
     const input = document.createElement("input"); input.type = "color"; input.value = color;
     input.setAttribute("aria-label", `Palette colour ${alphabet[index+1]}`);
     input.title = `Index ${alphabet[index+1]}`;
-    input.addEventListener("input", () => palette[index] = input.value);
-    target.append(input);
+    input.disabled = locks[index];
+    input.addEventListener("change", () => {
+      if (!editColor(index, input.value)) input.value = palette[index];
+    });
+    const lock = item("button", locks[index] ? "Locked" : "Lock", "swatch-lock");
+    lock.type = "button";
+    lock.setAttribute("aria-label", `${locks[index] ? "Unlock" : "Lock"} swatch ${alphabet[index+1]}`);
+    lock.setAttribute("aria-pressed", String(locks[index]));
+    lock.addEventListener("click", () => {
+      paletteVersion++; suggesting = false; locks[index] = !locks[index];
+      $("palette-status").textContent = `${palette.length} colours · ${locks.filter(Boolean).length} locked`;
+      renderPalette(); schedulePreview();
+    });
+    group.append(item("span", alphabet[index+1], "swatch-index"), input, lock);
+    target.append(group);
   });
-  $("add-color").disabled = palette.length >= 16;
-  $("remove-color").disabled = palette.length <= 4;
+  const select = $("sample-target"), old = select.value;
+  select.replaceChildren(new Option("Choose a sample target", ""));
+  palette.forEach((color,index) => {
+    if (!locks[index]) select.append(new Option(`Replace ${alphabet[index+1]} · ${color}`, String(index)));
+  });
+  if (palette.length < 16) select.append(new Option("Add new locked swatch", "add"));
+  if ([...select.options].some(option => option.value === old)) select.value = old;
+  updateControls();
 }
 function rgbaPalette() {
-  return [[0,0,0,0], ...palette.map(color => [1,3,5].map(i => parseInt(color.slice(i,i+2),16)).concat(255))];
+  return [[0,0,0,0], ...palette.map(rgbaColor)];
 }
-function setUpload(file, name) {
+function countMessage(result) {
+  const missing = result.requested - result.actual;
+  $("palette-status").textContent = missing
+    ? `${result.actual} available from source and locks (${result.source_colors} source colours). Add manual colours or choose fewer.`
+    : `${result.actual} colours · ${result.source_colors} distinct source colours`;
+}
+function setCount(value) {
+  desiredCount = value;
+  $("color-count").value = String(value);
+  localStorage.setItem("pixerr-colour-count", String(value));
+}
+function editColor(index, color) {
+  color = color.toLowerCase();
+  if (palette.some((existing, i) => i !== index && existing === color)) {
+    error("That colour is already in the palette."); return false;
+  }
+  if (index === palette.length && palette.length >= 16) { error("Palette is full."); return false; }
+  if (index < palette.length && locks[index]) { error("Unlock the swatch first."); return false; }
+  paletteVersion++; suggesting = false;
+  palette[index] = color; locks[index] = true;
+  if (palette.length > desiredCount) setCount(palette.length);
+  $("palette-status").textContent = `${palette.length} colours · manual pick locked`;
+  renderPalette(); schedulePreview(); error(); return true;
+}
+function mergeSuggestions(result) {
+  const colors = result.palette.slice(1).map(hexColor);
+  const kept = palette.map((color,index) => ({color,index})).filter(entry => locks[entry.index]);
+  const next = new Array(colors.length).fill(null), nextLocks = new Array(colors.length).fill(false);
+  for (const entry of kept) {
+    const index = entry.index < next.length && next[entry.index] === null ? entry.index : next.indexOf(null);
+    next[index] = entry.color; nextLocks[index] = true;
+  }
+  const unlocked = colors.filter(color => !kept.some(entry => entry.color === color));
+  for (let i=0; i<next.length; i++) if (next[i] === null) next[i] = unlocked.shift();
+  palette = next; locks = nextLocks;
+  countMessage(result); renderPalette(); schedulePreview();
+}
+async function regenerate() {
+  if (!draftId || setupLoading) return;
+  if (locks.filter(Boolean).length > desiredCount) {
+    error("Unlock swatches before reducing below the locked count."); return;
+  }
+  const version = ++paletteVersion, id = draftId;
+  suggesting = true; previewReady = false; updateControls();
+  $("palette-status").textContent = "Finding source colours…";
+  try {
+    const result = await api(`/api/setup/${id}/suggest`, {
+      count: desiredCount, locks:palette.filter((_,i) => locks[i]).map(rgbaColor)});
+    if (draftId === id && paletteVersion === version) mergeSuggestions(result);
+  } catch (err) {
+    if (draftId === id && paletteVersion === version) { error(err.message); schedulePreview(); }
+  } finally {
+    if (paletteVersion === version) { suggesting = false; updateControls(); }
+  }
+}
+function setupZoom() {
+  const size = Number($("size").value);
+  return Math.max(1, Math.floor((window.innerWidth < 701 ? 128 : 256) / size));
+}
+function sizeSetupPreview() {
+  const size = Number($("size").value), pixels = size * setupZoom();
+  const mini = size * Math.max(1,Math.floor(96 / size));
+  $("setup-mini-baseline").style.width = mini + "px"; $("setup-mini-baseline").style.height = mini + "px";
+  for (const id of ["setup-reference", "setup-baseline"]) {
+    $(id).style.width = pixels + "px"; $(id).style.height = pixels + "px";
+  }
+}
+function schedulePreview() {
+  previewVersion++; previewReady = false; updateControls();
+  clearTimeout(previewTimer);
+  if (!draftId || palette.length < 4 || palette.length > 16) {
+    $("setup-preview-status").textContent = "At least four unique opaque colours are needed; prior preview retained if available.";
+    return;
+  }
+  $("setup-preview-status").textContent = "Updating baseline…";
+  previewTimer = setTimeout(runPreview, 140);
+}
+async function runPreview() {
+  if (previewInFlight || !draftId || palette.length < 4 || setupLoading) return;
+  const id = draftId, version = previewVersion, size = Number($("size").value), colors = rgbaPalette();
+  previewInFlight = true;
+  try {
+    const result = await api(`/api/setup/${id}/preview`, {size,palette:colors});
+    if (draftId === id && previewVersion === version) {
+      $("setup-baseline").src = "data:image/png;base64," + result.preview;
+      $("setup-mini-baseline").src = $("setup-baseline").src;
+      $("setup-inline-preview").hidden = false;
+      $("setup-baseline").hidden = false; $("setup-baseline-placeholder").hidden = true;
+      $("setup-preview-status").textContent = `${size}×${size} · ${setupZoom()}× · ${metricText(result.metrics)}`;
+      previewReady = true; sizeSetupPreview();
+    }
+  } catch(err) {
+    if (draftId === id && previewVersion === version) error(err.message);
+  } finally {
+    previewInFlight = false; updateControls();
+    if (previewVersion !== version && draftId && palette.length >= 4 && !setupLoading) {
+      clearTimeout(previewTimer); previewTimer = setTimeout(runPreview, 80);
+    }
+  }
+}
+function showDraft(result, name, duplicate = false) {
+  if (draftId && draftId !== result.id) discardDraft(draftId);
+  draftId = result.id; paletteVersion++;
+  palette = result.palette.slice(1).map(hexColor);
+  locks = duplicate ? result.palette_locks : palette.map(() => false);
+  if (duplicate) {
+    setCount(palette.length); $("name").value = result.name; $("size").value = String(result.size);
+    $("framing").value = result.framing; $("instructions").value = result.instructions;
+    $("palette-status").textContent = "Copied palette and locks. Edit or regenerate for the new experiment.";
+  } else countMessage(result);
+  $("upload-name").textContent = name;
+  const url = `/api/setup/${draftId}/source`;
+  $("upload-preview").src = url; $("upload-preview").hidden = false; $("upload-placeholder").hidden = true;
+  $("setup-reference").src = url;
+  $("setup-source-meta").textContent = `${result.source.oriented_dimensions.join("×")} → 512×512 fit · bounds ${formatBounds(result.source.opaque_bounds)}`;
+  $("setup-preview-content").hidden = false; $("comparison-empty").hidden = true;
+  $("experiment-subtitle").textContent = "Adjust size and palette, then save the experiment.";
+  sizeSetupPreview(); renderPalette(); schedulePreview();
+}
+async function setUpload(file, name) {
   if (file.size > 8 * 1024 * 1024) throw new Error("Image exceeds 8 MiB");
-  if (uploadUrl) URL.revokeObjectURL(uploadUrl);
-  upload = file; uploadUrl = URL.createObjectURL(file);
-  $("upload-preview").src = uploadUrl; $("upload-preview").hidden = false; $("upload-placeholder").hidden = true;
-  $("upload-name").textContent = name; updateControls();
+  if (locks.some(Boolean) && !confirm("Replace the reference and clear the current locked swatches?")) return;
+  const version = ++setupVersion;
+  paletteVersion++; previewVersion++; previewReady = false; setupLoading = true; suggesting = false;
+  updateControls();
+  $("palette-status").textContent = "Normalizing reference and finding source colours…";
+  $("setup-preview-status").textContent = "Updating reference…";
+  try {
+    const result = await api("/api/setup", {image:await fileBase64(file), count:desiredCount});
+    if (setupVersion !== version) { discardDraft(result.id); return; }
+    setupLoading = false; showDraft(result, name);
+    if (result.requested !== desiredCount) regenerate();
+  } catch(err) {
+    if (setupVersion === version) { error(err.message); setupLoading = false; schedulePreview(); }
+  } finally {
+    if (setupVersion === version) { setupLoading = false; updateControls(); }
+  }
+}
+async function sampleReference(event) {
+  const target = $("sample-target").value;
+  if (!draftId || target === "" || setupLoading || suggesting) return;
+  const rect = $("setup-reference").getBoundingClientRect(), side = Math.min(rect.width,rect.height);
+  const x = Math.floor((event.clientX - rect.left - (rect.width-side)/2) * 512 / side);
+  const y = Math.floor((event.clientY - rect.top - (rect.height-side)/2) * 512 / side);
+  if (x < 0 || y < 0 || x >= 512 || y >= 512) return;
+  const id = draftId, version = paletteVersion;
+  try {
+    const sample = await api(`/api/setup/${id}/sample`, {x,y});
+    if (draftId === id && version === paletteVersion) {
+      const color = hexColor(sample.color), index = target === "add" ? palette.length : Number(target);
+      if (editColor(index,color)) $("sample-status").textContent = `Sampled ${color} at (${x}, ${y}) · locked swatch ${alphabet[index+1]}`;
+    }
+  } catch(err) { if (draftId === id && version === paletteVersion) error(err.message); }
 }
 function fileBase64(file) {
   return new Promise((resolve, reject) => {
@@ -117,6 +307,8 @@ async function refreshList() {
 function applyExperiment(state, initial = false, newJob = false) {
   experiment = state;
   if (initial) {
+    setupVersion++; paletteVersion++; previewVersion++;
+    discardDraft(draftId); draftId = null; setupLoading = false; suggesting = false; previewReady = false;
     selectedId = state.jobs.at(-1)?.id ?? null;
     $("setup-form").hidden = true; $("fixed-settings").hidden = false;
     $("setup-panel").open = window.innerWidth >= 701;
@@ -140,7 +332,7 @@ function applyExperiment(state, initial = false, newJob = false) {
     const color = item("span", "", "swatch"); color.style.backgroundColor = `rgb(${rgba.slice(0,3).join(",")})`;
     color.title = `Index ${alphabet[i+1]}`; fixed.append(color);
   });
-  $("comparison-empty").hidden = true; $("comparison-content").hidden = false; $("artist-controls").hidden = false;
+  $("comparison-empty").hidden = true; $("comparison-content").hidden = false; $("setup-preview-content").hidden = true; $("zoom-controls").hidden = false; $("artist-controls").hidden = false;
   $("source-meta").textContent = `${state.source.oriented_dimensions.join("×")} → 512×512 fit · opaque bounds ${formatBounds(state.source.opaque_bounds)}`;
   $("baseline-meta").textContent = metricText(state.baseline_metrics);
   $("reference-image").src = path("/image/source/1");
@@ -256,7 +448,12 @@ function updateExport() {
 }
 function updateControls() {
   const active = activeJob(), live = $("artist-mode").value === "live";
-  $("create").disabled = pending || !upload;
+  $("create").disabled = pending || !draftId || setupLoading || suggesting || !previewReady;
+  $("regenerate").disabled = !draftId || setupLoading || suggesting;
+  $("preset").disabled = !draftId || setupLoading;
+  $("add-color").disabled = !draftId || palette.length >= 16 || setupLoading;
+  $("remove-color").disabled = !draftId || !locks.includes(false) || setupLoading;
+  $("unlock-all").disabled = !locks.some(Boolean) || setupLoading;
   $("artist-mode").disabled = Boolean(active) || pending;
   $("model").disabled = Boolean(active) || pending; $("effort").disabled = Boolean(active) || pending;
   const configured = $("model").value && $("effort").value;
@@ -341,21 +538,59 @@ $("experiment-list").addEventListener("change", async event => {
   if (!id) { resetSetup(); return; }
   await action(async () => { applyExperiment(await api("/api/experiments/" + id), true); });
 });
-$("upload").addEventListener("change", event => { try { if(event.target.files[0]) setUpload(event.target.files[0], event.target.files[0].name); } catch(err){error(err.message);} });
-$("demo").addEventListener("click", () => action(async () => {
-  const response = await fetch("/api/fixture"); if (!response.ok) throw new Error("Example unavailable");
-  setUpload(await response.blob(), "Amber-breasted river bird");
-  if (!$("name").value) $("name").value = "Amber-breasted river bird";
+$("color-count").replaceChildren(...Array.from({length:13}, (_,i) => new Option(`${i+4} colours`, String(i+4))));
+$("upload").addEventListener("change", async event => {
+  try { if(event.target.files[0]) await setUpload(event.target.files[0], event.target.files[0].name); } catch(err){error(err.message);}
+});
+$("demo").addEventListener("click", async () => {
+  try {
+    const response = await fetch("/api/fixture"); if (!response.ok) throw new Error("Example unavailable");
+    await setUpload(await response.blob(), "Amber-breasted river bird");
+    if (!$("name").value) $("name").value = "Amber-breasted river bird";
+  } catch(err){error(err.message);}
+});
+$("color-count").addEventListener("change", () => {
+  const count = Number($("color-count").value);
+  if (count < locks.filter(Boolean).length) {
+    $("color-count").value = String(desiredCount); error("Unlock swatches before reducing the colour count."); return;
+  }
+  setCount(count); error(); if (draftId && !setupLoading) regenerate();
+});
+$("regenerate").addEventListener("click",regenWithError);
+function regenWithError() { error(); regenerate(); }
+$("preset").addEventListener("click", () => {
+  if (locks.some(Boolean)) { error("Unlock swatches before replacing the palette with M2."); return; }
+  paletteVersion++; suggesting = false; palette = [...m2Palette]; locks = palette.map(()=>false);
+  setCount(palette.length); $("palette-status").textContent = "Explicit M2 bird preset.";
+  renderPalette(); schedulePreview(); error();
+});
+$("unlock-all").addEventListener("click", () => {
+  paletteVersion++; suggesting = false; locks = palette.map(()=>false);
+  $("palette-status").textContent = `${palette.length} colours · all unlocked`;
+  renderPalette(); schedulePreview(); error();
+});
+$("add-color").addEventListener("click", () => editColor(palette.length,$("manual-color").value));
+$("remove-color").addEventListener("click", () => {
+  const index = locks.lastIndexOf(false);
+  if (index < 0) return;
+  paletteVersion++; suggesting = false; palette.splice(index,1); locks.splice(index,1);
+  setCount(Math.max(4,palette.length)); renderPalette(); schedulePreview();
+});
+$("setup-reference").addEventListener("click",sampleReference);
+$("size").addEventListener("change", () => { sizeSetupPreview(); if (draftId) schedulePreview(); });
+window.addEventListener("resize", sizeSetupPreview);
+$("duplicate-setup").addEventListener("click", () => action(async()=>{
+  const result = await api(path("/duplicate"),{});
+  resetSetup(); showDraft(result,result.name,true);
 }));
-$("preset").addEventListener("click", () => { palette = [...m2Palette]; renderPalette(); });
-$("add-color").addEventListener("click", () => { if (palette.length<16) {palette.push("#808080");renderPalette();} });
-$("remove-color").addEventListener("click", () => { if (palette.length>4) {palette.pop();renderPalette();} });
 $("setup-form").addEventListener("submit", event => {
   event.preventDefault(); action(async () => {
-    if (!upload) throw new Error("Choose a reference");
+    if (!draftId || !previewReady) throw new Error("Wait for a valid baseline preview");
     const data = {name:$("name").value, size:Number($("size").value), palette:rgbaPalette(),
-      framing:$("framing").value, instructions:$("instructions").value, image:await fileBase64(upload)};
-    applyExperiment(await api("/api/experiments",data),true); await refreshList();
+      framing:$("framing").value, instructions:$("instructions").value, source_id:draftId, palette_locks:locks};
+    const state = await api("/api/experiments",data);
+    discardDraft(draftId); draftId = null; previewVersion++; previewReady = false;
+    applyExperiment(state,true); await refreshList();
   });
 });
 $("zoom").addEventListener("change",updateZoom); $("grid-toggle").addEventListener("change",updateZoom);

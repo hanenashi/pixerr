@@ -924,3 +924,125 @@ fieldset {
     flex-basis:100%;
   }
 }
+
+.swatch-editor {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+  width:57px;
+  padding:3px;
+  border:1px solid transparent;
+  border-radius:6px;
+}
+.swatch-editor.locked {
+  border-color:var(--teal);
+  background:#e5f5f3;
+}
+.swatch-index {
+  font-size:.72rem;
+  color:var(--muted);
+}
+.swatch-lock {
+  min-height:36px;
+  padding:4px;
+  width:100%;
+  font-size:.73rem;
+}
+.swatches .swatch-editor input[type=color] {
+  width:43px;
+  height:36px;
+  min-height:36px;
+}
+.swatch-editor input:disabled {
+  opacity:1;
+  cursor:default;
+}
+.palette-tools {
+  align-items:center;
+  flex-wrap:wrap;
+}
+.palette-tools select {
+  flex:1;
+  min-width:125px;
+}
+.palette-tools input[type=color] {
+  width:42px;
+  min-height:36px;
+  padding:3px;
+}
+.setup #duplicate-setup {
+  margin-top:12px;
+  width:100%;
+}
+.setup-art-panels {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.setup-image-window {
+  display:flex;
+  align-items:flex-start;
+  justify-content:flex-start;
+}
+.setup-image-window img {
+  flex:none;
+  max-width:none;
+  max-height:none;
+  margin:auto;
+}
+#setup-reference {
+  cursor:crosshair;
+}
+#setup-baseline {
+  image-rendering:pixelated;
+}
+#setup-baseline-placeholder {
+  margin:auto;
+  padding:12px;
+  color:var(--muted);
+}
+.eyedropper {
+  margin-top:14px;
+  padding:12px;
+  border:1px solid var(--line);
+  border-radius:8px;
+}
+.eyedropper label {
+  margin-top:0;
+}
+.eyedropper p {
+  margin-top:6px;
+}
+@media(max-width:700px) {
+  .setup-art-panels {
+    grid-template-columns:1fr;
+  }
+}
+
+#setup-inline-preview {
+  display:none;
+}
+@media(max-width:700px) {
+  #setup-inline-preview {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-top:10px;
+  }
+  #setup-inline-preview .checker {
+    display:grid;
+    place-items:center;
+    width:100px;
+    height:100px;
+    border:1px solid var(--line);
+    border-radius:6px;
+  }
+  #setup-mini-baseline {
+    width:100%;
+    height:100%;
+    object-fit:contain;
+    image-rendering:pixelated;
+  }
+  #setup-preview-content {
+    scroll-margin-top:10px;
+  }
+}

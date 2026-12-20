@@ -375,3 +375,53 @@ as subsets rather than added to totals.
   preprocessing/starting-grid work is separate from the authorized L2.
 - Planning only; no implementation, live inference, new tests, server
   changes or copying of the owner's reference performed.
+
+## 2026-12-21 — Lab L2A source palettes and live setup preview
+
+- Read the L2 roadmap and advanced from a2bab73. Revalidated Tokebako
+  through the credential-free harness; Luna/low V1 roles, cap, depth,
+  slot reuse and solo override passed. Read TRACERR's pinned
+  `PhotoPalette.kt` at a6d2c3da (bounded RGB buckets, alpha weighting,
+  representative colours and diversity scoring). Implemented an
+  independent Python palette algorithm; no TRACERR code or assets copied.
+- Automatic suggestions use all nonzero-alpha pixels in the exact
+  normalized 512×512 frame. A source with up to 4096 exact RGB colours
+  keeps its exact weighted histogram; larger sources use actual sampled
+  representatives nearest the weighted mean of 4-bit RGB buckets.
+  Selection balances OKLab distance and fourth-root frequency weight,
+  with deterministic tie breaks and a lightness-ordered unlocked strip.
+  Locked/manual colours survive regeneration; no invented padding
+  colours when the source has too few distinct samples.
+- A private temporary cache holds at most four normalized draft sources
+  per Lab instance, their histogram and per-target premultiplied area
+  samples. Setup generation, palette suggestions, source-coordinate
+  eyedropper and live quantized preview use this cache without creating
+  an experiment or invoking a model. Source uploads and previews are
+  behind the existing authenticated same-origin HTTP routes. Final
+  creation copies the same frame and uses the same cached baseline;
+  saved palette locks and setup duplication are explicit. Old
+  experiments and M2 artefacts were left untouched.
+- Browser setup defaults to 12 or remembered opaque colours, provides
+  4–16 count, source regeneration, explicit M2 preset, unique exact
+  colour editing, manual and source-picked locked colours, unlock,
+  transparent index zero and a separate normalized reference for
+  sampling. Mobile mini-preview and full comparison use integer pixel
+  display sizes. Debounced coalesced preview requests and versioned
+  source/palette results discard stale responses. A source replacement
+  with locked swatches requests explicit confirmation.
+- Added original synthetic portrait SVG/PNG with gradients, skin-like
+  tones, dark details, transparent margins and a rare red accent;
+  no private owner reference used. Six L2A tests cover sparse/empty
+  sources, alpha weighting, deterministic distinct representative
+  colours, rare accents, locked colours, source sampling and
+  16/32/64 preview-to-saved-byte equality, duplicate settings and
+  temporary cache isolation. Existing 19 tests continued to pass and
+  the M2 verifier reproduced all six images.
+- Playwright desktop and 390px portrait mock setup exercised automatic
+  12-colour generation, rapidly changing requests with delayed stale
+  responses, locks, exact normalized eyedropper samples, live target
+  changes, saved baseline equality and duplicate settings. No browser
+  errors or horizontal overflow. Used a disposable separate QA root
+  and port; no live artist inference. Palette quality remains for
+  visual evaluation, especially when dominant background colours
+  compete with subtle features. Proceed to L2B before handoff.

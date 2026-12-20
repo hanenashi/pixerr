@@ -11,7 +11,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def area_grid(rgba, source_size, target_size, palette):
+def area_samples(rgba, source_size, target_size):
     require(source_size % target_size == 0 and len(rgba) == source_size**2 * 4,
             "invalid framed source")
     step = source_size // target_size
@@ -29,20 +29,33 @@ def area_grid(rgba, source_size, target_size, palette):
                     for channel, value in enumerate((r, g, b)):
                         weighted[channel] += value * alpha
             if coverage < 128 * step**2:
-                row.append(0)
+                row.append(None)
             else:
-                rgb = [channel / coverage for channel in weighted]
-                row.append(min(range(1, len(palette)),
-                               key=lambda index: sum((rgb[c] - palette[index][c])**2 for c in range(3))))
+                row.append([channel / coverage for channel in weighted])
         grid.append(row)
     return grid
 
 
-def baseline(reference, palette, target_size=32):
+def quantize_samples(samples, palette):
+    return [[0 if rgb is None else min(range(1, len(palette)),
+             key=lambda index: sum((rgb[c] - palette[index][c])**2 for c in range(3)))
+             for rgb in row] for row in samples]
+
+
+def area_grid(rgba, source_size, target_size, palette):
+    return quantize_samples(area_samples(rgba, source_size, target_size), palette)
+
+
+def read_frame(reference):
     rgba = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "png_pipe",
                            "-i", str(reference), "-frames:v", "1", "-f", "rawvideo",
                            "-pix_fmt", "rgba", "-"], capture_output=True, check=True, timeout=20).stdout
-    return area_grid(rgba, 512, target_size, palette)
+    require(len(rgba) == 512 * 512 * 4, "invalid framed source")
+    return rgba
+
+
+def baseline(reference, palette, target_size=32):
+    return area_grid(read_frame(reference), 512, target_size, palette)
 
 
 def model_grid(response, state):

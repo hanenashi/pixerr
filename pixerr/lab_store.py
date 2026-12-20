@@ -1,15 +1,11 @@
 """Private experiment persistence and serialized, single-shot artist jobs."""
-import base64
 import copy
 import fcntl
 import io
-import json
 from pathlib import Path
 import re
 import secrets
 import shutil
-import subprocess
-import sys
 import threading
 import time
 import zipfile
@@ -20,7 +16,7 @@ from .engine import (ValidationError, apply, candidate, canonical, integer, new_
 from .lab_artist import (ALLOWLIST, DEFAULT_DIRECTION, DEFAULT_EFFORT, DEFAULT_MODEL,
                          ArtistFailure, catalog, run_live)
 from .lab_core import SYMBOLS, baseline, digest, grid_metrics, make_patch, model_grid, receipt
-from .lab_image import MAX_UPLOAD, format_name
+from .lab_setup import SetupCache, decode_upload, normalize_files, setup_workspace
 from .render import png
 
 ID = re.compile(r"[a-f0-9]{32}\Z")
@@ -100,6 +96,7 @@ class LabStore:
             self.instance_lock.close()
             raise ValidationError("Lab storage is already in use")
         self.lock = threading.RLock()
+        self.setup = SetupCache(self.root)
         self.active = None
         self.timeout = timeout
         self.live_runner = live_runner
@@ -130,6 +127,7 @@ class LabStore:
             threads = list(self.threads)
         for thread in threads:
             thread.join(timeout=self.timeout + 5)
+        self.setup.close()
         self.instance_lock.close()
 
     def directory(self, experiment):
@@ -157,37 +155,31 @@ class LabStore:
     def create(self, data):
         name = text_field(data.get("name", ""), 80, "experiment name").strip() or "Untitled experiment"
         size = data.get("size")
-        require(type(size) is int and size in (16, 32, 64), "Choose 16, 32 or 64")
         palette = data.get("palette")
-        require(type(palette) is list and 5 <= len(palette) <= 17, "Choose 4–16 opaque colours")
-        workspace = new_workspace(size, size, palette)
+        workspace = setup_workspace(size, palette)
+        locks = data.get("palette_locks", [False] * (len(palette) - 1))
+        require(type(locks) is list and len(locks) == len(palette) - 1 and
+                all(type(locked) is bool for locked in locks), "Invalid palette locks")
         framing = data.get("framing")
         require(framing in ("match", "freedom"), "Invalid framing guidance")
         instructions = text_field(data.get("instructions", DEFAULT_DIRECTION), 2000, "instructions")
-        encoded = data.get("image")
-        require(type(encoded) is str and len(encoded) <= (MAX_UPLOAD * 4 // 3 + 4), "Upload exceeds 8 MiB")
-        try:
-            raw = base64.b64decode(encoded, validate=True)
-        except (ValueError, TypeError) as exc:
-            raise ValidationError("Invalid image encoding") from exc
-        require(0 < len(raw) <= MAX_UPLOAD, "Upload exceeds 8 MiB")
-        format_name(raw)
+        source_id = data.get("source_id")
+        if source_id is None:
+            raw = decode_upload(data.get("image"))
+        else:
+            require(data.get("image") is None, "Choose one reference")
         experiment = identifier()
         directory = self.root / (".create-" + experiment)
         directory.mkdir(mode=0o700)
         try:
-            atomic_write(directory / "original.bin", raw)
-            try:
-                result = subprocess.run([sys.executable, "-m", "pixerr.lab_image",
-                                         str(directory / "original.bin"), str(directory / "source.png")],
-                                        capture_output=True, text=True, check=True, timeout=20)
-                source = json.loads(result.stdout)
+            if source_id is None:
+                source = normalize_files(directory, raw)
                 grid = baseline(directory / "source.png", palette, size)
-            except (OSError, subprocess.SubprocessError, ValueError) as exc:
-                raise ValidationError("Invalid, unsupported or oversized reference") from exc
+            else:
+                source, grid = self.setup.copy_into(source_id, directory, size, palette)
             candidate(workspace, make_patch(workspace, grid))
             state = {"id": experiment, "name": name, "created": time.time(),
-                     "source": source, "framing": framing, "instructions": instructions,
+                     "source": source, "framing": framing, "instructions": instructions, "palette_locks": locks,
                      "workspace": workspace, "baseline": grid, "jobs": [],
                      "accepted_id": None, "rating": None, "comments": ""}
             atomic_write(directory / "state.json", canonical(state).encode())
@@ -198,6 +190,19 @@ class LabStore:
             if directory.exists():
                 shutil.rmtree(directory)
             raise
+
+    def duplicate_setup(self, experiment):
+        with self.lock:
+            state = self.load(experiment)
+            for name in ("original.bin", "source.png"):
+                self.safe_file(experiment, name)
+            workspace = state["workspace"]
+            result = self.setup.add(len(workspace["palette"]) - 1, existing=self.directory(experiment),
+                                    source=state["source"])
+            return result | {"name": state["name"] + " (copy)", "size": workspace["width"],
+                             "palette": workspace["palette"],
+                             "palette_locks": state.get("palette_locks", [False] * (len(workspace["palette"]) - 1)),
+                             "framing": state["framing"], "instructions": state["instructions"]}
 
     def list(self):
         with self.lock:
@@ -220,6 +225,7 @@ class LabStore:
         return {key: state[key] for key in ("id", "name", "created", "source", "framing",
                                            "instructions", "accepted_id", "rating", "comments")} | {
             "size": workspace["width"], "palette": workspace["palette"], "revision": workspace["revision"],
+            "palette_locks": state.get("palette_locks", [False] * (len(workspace["palette"]) - 1)),
             "baseline_metrics": grid_metrics(state["baseline"]), "accepted_metrics": grid_metrics(workspace["grid"]),
             "jobs": jobs}
 

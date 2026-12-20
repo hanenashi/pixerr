@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 from .engine import ValidationError, invalid_constant, require, unique_object
 from .lab_artist import DEFAULT_DIRECTION, DEFAULT_EFFORT, DEFAULT_MODEL
 from .lab_store import LabStore
+from .lab_setup import decode_upload
 from .lab_image import MAX_UPLOAD
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -166,6 +167,31 @@ class LabHandler(BaseHTTPRequestHandler):
         if not mutate and route == "/api/fixture":
             self.reply(200, (ROOT / "experiments/m2/reference.png").read_bytes(), "image/png")
             return
+        if mutate and route == "/api/setup":
+            data = self.body()
+            self.reply(201, store.setup.add(data.get("count"), raw=decode_upload(data.get("image"))))
+            return
+        setup_parts = route.strip("/").split("/")
+        if len(setup_parts) == 4 and setup_parts[:2] == ["api", "setup"]:
+            source_id, action = setup_parts[2:]
+            if not mutate and action == "source":
+                self.reply(200, store.setup.image(source_id), "image/png")
+            elif mutate:
+                data = self.body()
+                if action == "suggest":
+                    self.reply(200, store.setup.suggest(source_id, data.get("count"), data.get("locks")))
+                elif action == "sample":
+                    self.reply(200, store.setup.sample(source_id, data.get("x"), data.get("y")))
+                elif action == "preview":
+                    self.reply(200, store.setup.preview(source_id, data.get("size"), data.get("palette")))
+                elif action == "discard":
+                    store.setup.remove(source_id)
+                    self.reply(200, {"ok": True})
+                else:
+                    self.error(404, "Unknown setup action")
+            else:
+                self.error(404, "Unknown setup action")
+            return
         if route == "/api/experiments":
             self.reply(201 if mutate else 200, store.create(self.body()) if mutate else store.list())
             return
@@ -177,6 +203,9 @@ class LabHandler(BaseHTTPRequestHandler):
         tail = parts[3:]
         if not mutate and not tail:
             self.reply(200, store.get(experiment))
+        elif mutate and tail == ["duplicate"]:
+            self.body()
+            self.reply(201, store.duplicate_setup(experiment))
         elif mutate and tail == ["jobs"]:
             self.reply(202, store.start(experiment, self.body()))
         elif mutate and tail == ["rating"]:
