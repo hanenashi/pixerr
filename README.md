@@ -8,7 +8,7 @@ an AI artist must work within a real, fixed pixel grid and a controlled
 palette, rather than generate a smooth image that merely looks pixelated.
 
 **Status:** M0/M1 implemented and M2 bounded artist experiment completed.
-Joint visual evaluation is pending.
+Next: M2.5 — reusable PIXERR Lab browser-based experiment workspace (design approved; not yet implemented).
 
 - [Brainstorm and battle plan](brainstorm.md): product idea, architecture,
   experiments, milestones and acceptance checks.
@@ -16,7 +16,8 @@ Joint visual evaluation is pending.
 - [Agent instructions](AGENTS.md): project-specific rules and the
   [Tokebako](https://github.com/hanenashi/tokebako/blob/main/knowhow.md)
   development workflow.
-- [Beechan handoff](docs/beechan-start.md): first actionable CLI task.
+- [PIXERR Lab brief](docs/pixerr-lab.md): next development milestone and acceptance checks.
+- [Beechan handoff](docs/beechan-start.md): original CLI task.
 
 The first experiment is a headless pixel-art workspace on Linux, not an
 Android build. If the artistic approach proves useful, reuse the relevant

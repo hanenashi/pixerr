@@ -233,6 +233,29 @@ grid; do not evaluate only by reconstructing a hidden known sprite.
   multiple candidates) before Android UI. If useful, test more references
   and 16/64 targets under a separately approved budget.
 
+### M2.5 — PIXERR Lab (approved next development milestone)
+
+See [PIXERR Lab brief](docs/pixerr-lab.md). M2 demonstrated genuine
+AI-composed grid artwork. Instead of preparing each subsequent experiment
+by hand, build a small reusable local browser application over the existing
+laboratory and bounded one-shot artist adapter. The Lab is a research
+instrument, not the final Android app or a persistent Codex runtime.
+
+Start with reference import, a 16/32/64 target, palette, framing,
+art direction, supported model/effort, comparison, reviewed
+revision and local experiment history. Provide manual explicit live-job
+authorization, a mock path, cancellation, immutable preview-bound approval,
+and a reproducible public-safe artifact export. Include a simple selected-region
+refinement workflow after the core is stable. Default to loopback and use
+the existing authorized private access/tunnel workflow; do not create a
+public listener. No automatic live calls, background model loops,
+unrestricted tools, APK, or M3 work.
+
+Record exact framing alongside quality comparisons; M2's AI sprites used
+more canvas area than its baseline. Treat artistic freedom and comparable
+framing as separately selectable experimental conditions rather than
+silently advantaging one method.
+
 ### M3 — Controlled persistent session (proposal, not yet approved)
 
 Validate SDK/app-server options and a narrow artist tool interface with
@@ -258,12 +281,14 @@ Better palette planning, sprite assets, animation frames, symmetry,
 region masks, image-to-pixel guided composition and reusable constraints.
 Do not dilute the initial discovery question with feature checklists.
 
-## 6. Initial stopping point
+## 6. Current stopping point
 
-M0 + M1 are the proposed first implementation handoff; stop with evidence,
-a working offline CLI, validation tests and concrete next-step proposal
-for M2. The owner chooses when to authorize live inference and what
-reference to test. There is no Android build or server yet.
+M0–M2 are implemented; one reference demonstrates technical feasibility,
+not generalized quality or artistic superiority. The next authorized
+development scope is M2.5 (PIXERR Lab), with explicit per-run inference
+consent. Stop after the Lab's mock/fixture workflow and verified acceptance
+checks, and hand control to the owner for real research experiments.
+M3, Android development and autonomous iterations are still separate.
 
 Development and runtime artist budgets are distinct. Use Tokebako for
 implementation; choose an artist model only after checking what is

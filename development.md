@@ -251,3 +251,19 @@ as subsets rather than added to totals.
   feasibility and structural correctness, not broader model superiority.
   Stop after M2 for joint visual evaluation. No Android, persistent
   inference service, or M3 implementation.
+
+## 2026-12-21 — M2.5 planning: reusable PIXERR Lab
+
+- Owner and ChatGPT agreed that the next step is a small reusable
+  browser-based experimental app, before Android or persistent-session
+  integration. M2's live grid artist was feasible but the original
+  32×32 comparison used only one synthetic reference.
+- Added docs/pixerr-lab.md and updated the roadmap. Generalize the existing
+  bounded artist and deterministic validators, preserve M2 reproducibility,
+  make reference/target/palette/framing/model/instructions configurable,
+  compare and review candidates, and retain local experiment evidence.
+- Build the local mock/fixture workflow first. Live jobs only on explicit
+  owner action; do not automatically run inference or publish user art.
+  Default local access and keep M3, public services and Android deferred.
+- Planning only; no new application code, live inference, network listener
+  or testing performed in this update.
