@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIXERR Lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="pixel-logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><strong>PIXERR Lab</strong></div>
+  <span id="mode-badge" class="badge">Private workspace</span>
+  <div class="top-end"><label for="experiment-list" class="sr-only">Saved experiments</label><select id="experiment-list" hidden><option value="">Saved experiments</option></select><button id="new-experiment" hidden>New experiment</button><button id="logout" hidden>Lock</button></div>
+</header>
+<main>
+  <section id="login-panel" class="panel login-panel">
+    <h1>Open your Lab</h1>
+    <p>Enter the access token from your private Beechan terminal.</p>
+    <form id="login-form"><label for="token">Access token</label><input id="token" type="password" autocomplete="current-password" required><button class="primary" type="submit">Unlock Lab</button></form>
+    <p id="login-error" class="error" role="alert"></p>
+  </section>
+  <div id="workbench" hidden>
+    <div class="workspace-layout">
+      <details class="panel setup" id="setup-panel" open>
+        <summary>Experiment setup</summary>
+        <form id="setup-form">
+          <fieldset id="setup-fields">
+            <label for="name">Name</label><input id="name" maxlength="80" placeholder="Amber-breasted river bird">
+            <label for="upload">Reference image</label>
+            <div class="source-upload">
+              <div class="thumb checker"><img id="upload-preview" alt="Selected reference" hidden><span id="upload-placeholder">PNG<br>JPEG<br>WebP</span></div>
+              <div><span id="upload-name">No reference selected</span><small>Up to 8 MiB · 4096 px per side</small></div>
+            </div>
+            <input id="upload" type="file" accept="image/png,image/jpeg,image/webp">
+            <button type="button" id="demo">Use bird example</button>
+            <label for="size">Target size</label><select id="size"><option value="16">16 × 16</option><option value="32" selected>32 × 32</option><option value="64">64 × 64</option></select>
+            <div class="label-row"><label for="palette">Fixed palette</label><button id="preset" type="button" class="small">M2 preset</button></div>
+            <div id="palette" class="swatches" aria-label="Editable palette"></div>
+            <div class="palette-tools"><button type="button" id="add-color" class="small">+ Add colour</button><button type="button" id="remove-color" class="small">− Remove last</button></div>
+            <small>Transparent index 0 is fixed. 4–16 unique opaque colours.</small>
+            <label for="framing">Framing guidance</label><select id="framing"><option value="match">Match subject size and margins</option><option value="freedom">Artistic freedom to recompose</option></select>
+            <small>Fit to square with transparent padding. Both methods see the same frame.</small>
+            <label for="instructions">Default artist instructions</label><textarea id="instructions" rows="4" maxlength="2000"></textarea>
+            <button type="submit" class="primary" id="create">Create experiment</button>
+          </fieldset>
+        </form>
+        <div id="fixed-settings" hidden><p id="fixed-info"></p><div id="fixed-palette" class="swatches"></div><button id="new-from-setup">New experiment</button><small>Size, palette, reference and framing are fixed for comparison.</small></div>
+      </details>
+      <section class="panel comparison">
+        <div class="section-title"><div><h1 id="experiment-title">Comparison</h1><p id="experiment-subtitle" class="muted">Create an experiment to start comparing artwork.</p></div><div class="zoom-controls"><label for="zoom">Zoom</label><select id="zoom"><option value="1">1× native</option><option value="2">2×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="16">16×</option></select><label class="checkbox"><input id="grid-toggle" type="checkbox"> Grid</label></div></div>
+        <div id="comparison-empty" class="empty">Choose an image or the included bird example to begin.</div>
+        <div id="comparison-content" hidden>
+          <div class="art-panels">
+            <article class="art-card"><div class="art-window checker reference-window"><img id="reference-image" alt="Normalized reference"></div><div class="art-caption"><h2>Reference</h2><p id="source-meta"></p></div></article>
+            <article class="art-card"><div class="art-window checker pixel-window"><div class="pixel-stage"><img id="baseline-image" alt="Offline baseline"><div class="grid-overlay"></div></div></div><div class="art-caption"><h2>Offline baseline</h2><p id="baseline-meta"></p><a id="baseline-download" download>Native PNG</a></div></article>
+            <article class="art-card selected-art"><div class="art-window checker pixel-window"><div class="pixel-stage"><img id="candidate-image" alt="Selected artist candidate"><div class="grid-overlay"></div><div id="selection-overlay" class="selection-overlay" hidden></div></div><span id="candidate-placeholder">No artist candidate yet</span></div><div class="art-caption"><h2 id="candidate-title">Candidate</h2><p id="candidate-meta"></p><a id="candidate-download" download hidden>Native PNG</a></div></article>
+          </div>
+          <div class="review-bar"><div class="review-details"><strong id="review-title">Artist candidate</strong><p id="review-notes">Generate a mock candidate to try the review workflow.</p><p id="review-usage" class="muted"></p><details id="review-digest-panel" hidden><summary>Review digest</summary><code id="review-digest"></code></details></div><div class="decision-buttons"><button id="accept" class="primary" disabled>Accept</button><button id="reject" disabled>Reject</button></div></div>
+        </div>
+        <section id="artist-controls" class="artist-controls" hidden>
+          <div class="section-title"><h2>Artist</h2><span id="job-status" class="badge">Ready</span></div>
+          <div class="artist-options"><label>Mode<select id="artist-mode"><option value="mock">Mock simulation</option><option value="live">Live Codex artist</option></select></label><label>Model<select id="model"></select></label><label>Reasoning<select id="effort"></select></label></div>
+          <p class="muted" id="capability"></p>
+          <label for="direction">Art direction for this job</label><textarea id="direction" rows="2" maxlength="2000" placeholder="What should the artist emphasize or change?"></textarea>
+          <details id="region-panel"><summary>Selected region refinement</summary><p class="muted">Inclusive coordinates, zero-based. Refinement can change only this rectangle.</p><label class="checkbox"><input id="region-enabled" type="checkbox"> Limit refinement to selection</label><div class="region-inputs"><label>Left<input id="x0" type="number" min="0" value="0"></label><label>Top<input id="y0" type="number" min="0" value="0"></label><label>Right<input id="x1" type="number" min="0" value="15"></label><label>Bottom<input id="y1" type="number" min="0" value="15"></label></div></details>
+          <div id="consent-panel" class="consent" hidden><strong>One live job</strong><p id="consent-text"></p><label class="checkbox"><input id="consent" type="checkbox"> I authorize this one Codex job.</label></div>
+          <div class="artist-actions"><button id="generate" class="primary">Generate artist draft</button><button id="refine">Refine selected accepted version</button><button id="cancel" hidden>Cancel job</button></div>
+          <p id="activity" role="status" class="muted"></p>
+        </section>
+      </section>
+    </div>
+    <div class="lower-layout">
+      <details class="panel history" open><summary>History</summary><div id="history-empty" class="muted">No artist jobs yet.</div><div id="history-list" class="history-list"></div><form id="rating-form" hidden><label for="rating">Rating (selected candidate)</label><select id="rating"><option value="">Unrated</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select><label for="comments">Evaluation notes</label><textarea id="comments" rows="2" maxlength="2000"></textarea><button type="submit">Save evaluation</button></form></details>
+      <section class="panel export"><h2>Export</h2><p class="muted">Bundle includes the grid, proposals, approved versions, PNGs and usage records.</p><label class="checkbox"><input id="include-source" type="checkbox"> Include framed source (may be private)</label><a id="export-link" class="button primary disabled" download>Download experiment ZIP</a><small>Private local export for review. No automatic publication.</small></section>
+    </div>
+    <p id="error" class="error" role="alert"></p>
+  </div>
+</main>
+</body>
+</html>

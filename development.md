@@ -267,3 +267,93 @@ as subsets rather than added to totals.
   Default local access and keep M3, public services and Android deferred.
 - Planning only; no new application code, live inference, network listener
   or testing performed in this update.
+
+## 2026-12-21 — M2.5 PIXERR Lab L1 implementation
+
+- Fast-forwarded to the owner's approved Lab brief at c7bdde5. Read the
+  workflow and existing M2 implementation and verified Tokebako with
+  `python3 ../tokebako/scripts/validate_orchestration.py .`: role
+  discovery, V1 two-open-thread cap, slot reuse, depth and solo override
+  all passed. Development work stayed direct. No live artist inference
+  or new model allowance was used for implementation or QA.
+- Generalized the shared M2 area averaging, row parser, symbol alphabet,
+  cell patch conversion and SHA-256 approval receipt in
+  `pixerr/lab_core.py`. The M2 scripts call these shared pieces and
+  the restricted command builder in `pixerr/lab_artist.py`. M2
+  experiment assets are unchanged, and the existing verifier still
+  reproduces A and checks B/C, receipts and all six PNGs exactly.
+- Lab uses stdlib Python HTTP, plain HTML/CSS/JS, and the installed
+  GdkPixbuf Python GI bindings for bounded raster decode, EXIF orientation,
+  fit-to-square with transparent padding and new metadata-stripped
+  512×512 source. FFmpeg area averaging uses the same framed input
+  and existing renderer/validator for 16/32/64. Twelve-colour M2 preset
+  and configurable 4–16 opaque colours. Source dimensions, fit,
+  opaque extents and output bounds are recorded. Crop controls and
+  palette suggestions are optional follow-ups.
+- Implemented private named experiment storage with atomic state,
+  a storage instance lock, one active job, queued/running/completed/
+  failed/cancelled statuses, explicit one-shot consent, duplicate ID
+  handling, cancellation/timeout, interrupted-status recovery, mock
+  simulation and supported live adapter. Live mode is opt-in at startup
+  and per job. Default UI remains mock. Each job records input instruction,
+  settings, model/effort, request and result, runtime/usage if available.
+  No automatic repair. A malformed response fails before acceptance.
+- Candidate approval binds workspace revision, job-scoped rectangular
+  selection/locks, canonical patch and exact preview digest; approval
+  verifies both rendered PNGs and advances the existing engine history
+  only on explicit Accept. Reject/cancel leave it unchanged. Current
+  accepted version can be refined, prior versions are preserved for
+  comparison/export. Tests prove outside-region changes fail closed.
+  Rating/comments and export are local. Source is opt-in in export.
+- Auth: loopback 127.0.0.1 only, generated local mode-0600 access token,
+  HttpOnly SameSite=Strict session cookie, strict Host and same-origin
+  custom-header mutation check, no CORS or external URL import. Original
+  upload and normalized source remain in ignored private storage; bounded
+  raster signatures, 8 MiB upload, 4096 px/side and decode deadline.
+  Internal generated IDs, no arbitrary paths. No package installation,
+  trust expansion, firewall/service changes, or public listener.
+- `python3 -m pixerr.lab_preflight` exercised the actual restricted
+  CLI command in disposable credential-free loopback jobs for Terra
+  low/medium and Sol low/medium, with both reference and prior preview
+  image attachments and dynamic row schema including a 64×64/17-entry
+  palette case. Each scripted nested tool attempt returned the disabled
+  code-mode host diagnostic and the structured result completed with
+  no tool-execution events. Live choices are filtered by local catalog,
+  supported image input, effort and mock verification; Terra/medium
+  is the default if available. Mock preflight status is not a live
+  provider/plan guarantee. App launches one bounded invocation per
+  authorized job and never launches a follow-up automatically.
+- `python3 -m unittest discover -s tests -v`: 19 passed. Workbench
+  regression tests independently decode native and 8× PNGs at all three
+  sizes, verify fit/framing, JPEG EXIF rotation and WebP import, rejected
+  uploads/palette/rows, digest tampering, stale candidate, locked/selected
+  cells through existing validator, cancellation and timeout process
+  termination, duplicate and overlapping job protection, mocked live
+  consent, restart recovery, settings immutability, export defaults,
+  auth/Host/Origin. `python3 -m compileall -q pixerr scripts tests` and
+  `python3 scripts/m2_verify.py` passed.
+- Browser plugin unavailable; reused installed Playwright Chromium via
+  an existing local dependency (no install). Verified desktop 1440×1000
+  and portrait 390×844: unlock, bird setup, mock generation, reviewed
+  Accept, reload/reopen, rectangle refinement, second acceptance,
+  candidate rating/comments and ZIP export. Browser title and meaningful
+  content verified, no relevant console/page errors, mobile document
+  width equals viewport. Compared the rendered screenshots with the
+  design concept and corrected frame scale and mobile fit. Public-safe
+  desktop/mobile screenshots and an explicit source-inclusive mock
+  bundle are in `experiments/lab-demo/`.
+- Teneichan's existing `beechan` SSH alias was verified. Actual
+  temporary Termux SSH loopback forward to the Lab QA server on port
+  8797 returned HTTP 200. See `docs/lab-usage.md` for start/stop and
+  port 8796 tunnel/token instructions. Physical Android browser
+  interaction is reserved for owner testing. M2.5 stops here, with
+  Android, M3 persistent integration and real artistic jobs awaiting
+  the owner's own testing and individual consent.
+
+- Handoff instance: started the Lab manually in tmux session
+  `pixerr-lab` with `--enable-live` after all four credential-free
+  adapter checks. It is listening on 127.0.0.1:8796 only, with the UI
+  defaulting to mock. Verified local HTTP 200 and actual Teneichan
+  SSH-forwarded HTTP 200 on the handoff port. Stopped the disposable
+  QA server. No real artist call was made; the owner can individually
+  authorize a job once ready.

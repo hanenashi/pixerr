@@ -1,5 +1,8 @@
 # PIXERR Lab — M2.5 development brief
 
+L1 has been implemented. See the [usage and Teneichan access guide](lab-usage.md)
+and [public-safe demo](../experiments/lab-demo/README.md) for the handoff.
+
 A reusable personal research application, served locally from Linux.
 It should let the owner experiment with genuine AI pixel art without
 asking Codex to write a new script for each reference. PIXERR Lab is not

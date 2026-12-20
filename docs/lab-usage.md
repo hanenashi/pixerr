@@ -1,0 +1,147 @@
+# Using PIXERR Lab on Beechan and Teneichan
+
+The Lab is a local Python browser workbench. It runs on Beechan, with
+Teneichan accessing its loopback port over the existing authenticated
+SSH route. The browser never connects to a Codex service directly.
+
+## Start and stop
+
+From a private Beechan shell:
+
+```sh
+cd ~/GIT/pixerr
+python3 -m pixerr.lab
+```
+
+This starts the mock-only workbench at **http://127.0.0.1:8796/**.
+To make the live artist available as an owner-controlled option, start
+with `python3 -m pixerr.lab --enable-live`. That option runs the
+credential-free loopback preflight against the allowlisted models before
+enabling any live button. The UI starts in mock mode in either case.
+
+The server uses Python's standard library HTTP server, the installed
+GdkPixbuf Python GI bindings (PNG/JPEG/WebP decoding and EXIF orientation)
+and FFmpeg (area averaging and verification). The installed Codex CLI
+and supported auth are needed for live inference. No system installation
+was required on Beechan.
+
+For a manually managed terminal session that remains open when the SSH
+client disconnects:
+
+```sh
+tmux new-session -s pixerr-lab -c ~/GIT/pixerr
+python3 -m pixerr.lab --enable-live
+```
+
+Detach with Ctrl+b, d. Reattach with `tmux attach -t pixerr-lab`.
+Stop with Ctrl+C in the server terminal; the server cancels an active
+job during graceful shutdown. An interrupted job is marked failed when
+reopened. There is no automatic restart or persistent service.
+Avoid abruptly killing the server during a live job: a forceful OS kill
+can prevent graceful cancellation of its child process.
+
+## Open on Teneichan
+
+1. Keep the server running on Beechan.
+2. In a separate Termux session on Teneichan, open the authenticated
+   SSH tunnel using the existing Overture `beechan` host alias.
+
+   ```sh
+   ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8796:127.0.0.1:8796 beechan
+   ```
+
+3. Keep that SSH session open. In another private Termux session,
+   retrieve the locally generated Lab access token:
+
+   ```sh
+   ssh beechan 'cd ~/GIT/pixerr && python3 -m pixerr.lab --show-token'
+   ```
+
+   Paste the token only into the Lab unlock form. It is stored locally
+   with mode 0600 and should stay out of chat, URLs, bookmarks and Git.
+4. Open **http://127.0.0.1:8796/** in the phone browser. The URL is the
+   phone's loopback endpoint, forwarded by SSH to Beechan. Use the same
+   port at both ends because the server checks the request Host/Origin.
+5. Close the SSH tunnel with Ctrl+C when finished. If the Lab stops,
+   start it on Beechan again and unlock the browser.
+
+The actual Teneichan SSH route was tested with a disposable Lab on
+port 8797 and the ready-to-test Lab on port 8796, both returning HTTP 200
+through the Termux loopback tunnel. The mobile layout itself was verified in a 390px Playwright viewport;
+physical-device browser interaction is left for the owner's test.
+
+## Research workflow
+
+- Select an original PNG, JPEG or WebP (8 MiB, up to 4096 pixels per side);
+  use the bird example for a public-safe trial. Choose 16, 32 or 64 px
+  and edit 4–16 opaque colours. The transparent entry is fixed.
+- Create an experiment. The server keeps the original privately and
+  decodes/orients it into a 512×512 transparent padded frame with metadata
+  stripped. Source and target bounds are displayed. Both baseline and
+  artist use the same framed source. Settings are fixed for the
+  experiment; use New experiment for a different setup.
+- Generate a mock draft. The simulator makes deterministic palette
+  changes and exercises the exact artist-response validation path.
+  Use the review panel to accept or reject the preview; the digest is
+  visible in the review details. Change the zoom to 1× for native size
+  or higher integer scales. Grid and selection overlays are UI-only.
+- Select the current accepted version in History, add art direction,
+  and Refine. Numeric rectangle selection is inclusive, with zero-based
+  coordinates. The validator rejects the entire patch if a changed
+  cell lies outside the selected region or inside a lock. The immutable
+  job selection is included in the review binding. Previous accepted
+  versions remain viewable and downloadable in history; refinement
+  advances from the current accepted version.
+- Choose Live only if the startup preflight passed and the installed
+  CLI catalog/auth are available. Choose a supported model/effort,
+  read the intended upload warning and explicitly check one-job consent.
+  Each button press starts at most one bounded Codex invocation.
+  The application performs no automatic repairs or retries. Codex itself
+  may perform protocol retries within that invocation; reported token
+  counts are the available CLI evidence. No price or quota estimate is
+  supplied. The code-mode host is deliberately disabled for the artist,
+  so its fail-closed warning is expected. The development Codex session
+  uses its separate validated Tokebako configuration.
+- Cancel an active job if needed. Only one job can run at once per Lab
+  storage root. Reopening or refreshing the browser restores job status
+  without launching another job. Failed, cancelled, stale or rejected
+  candidates leave accepted pixels unchanged.
+- Save candidate ratings and comments in History. Export downloads a ZIP
+  of experiment metadata, proposals, review/acceptance records and PNGs.
+  The normalized source is included only with the explicit source
+  checkbox; the original binary upload, access token, raw CLI logs and
+  Codex session identifiers are excluded. Review exports before sharing
+  because instructions, notes and artwork can also be personal.
+
+## Storage and boundaries
+
+Default storage is `runs/lab/`, ignored by Git and mode 0700.
+Use `--storage PATH` to create a separate private Lab root. One server
+holds a process lock for that root. There is a 64-job limit per experiment
+and a 16 MiB state-record limit. Start a new experiment for more work.
+All accepted grid and job history changes are atomically recorded under
+the server lock. A candidate is immutable for approval purposes: the
+server revalidates its revision, scoped constraints and proposal, checks
+the canonical review digest and compares exact preview and native bytes.
+
+The local HTTP endpoint checks Host, uses a generated access secret,
+an HttpOnly SameSite=Strict session cookie and same-origin plus custom
+header checks for mutation. There is no CORS access, remote image fetch,
+user path selection, tool endpoint or publicly bound listener. The
+private machine account and storage are trusted. This is a personal
+research prototype intended for the loopback SSH tunnel, without a
+public multi-user security model. Arbitrary rectangular canvas sizes,
+crop editing, suggested palettes, freehand drawing, cross-experiment
+bundle importing and persistent artist sessions remain future work.
+
+## Verification
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 scripts/m2_verify.py
+python3 -m pixerr.lab_preflight
+```
+
+These commands use deterministic or loopback mock inference only. The
+public-safe [Lab demonstration](../experiments/lab-demo/README.md)
+contains a desktop and mobile screenshot plus a reviewed mock export.

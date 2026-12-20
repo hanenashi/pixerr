@@ -12,6 +12,10 @@ import signal
 import subprocess
 import tempfile
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pixerr.lab_artist import restricted_command
 
 MODEL = "gpt-6.1-terra"
 EFFORT = "medium"
@@ -75,19 +79,11 @@ Return exactly 32 row strings, each exactly 32 characters long, top row first, l
         job = Path(temporary)
         shutil.copyfile(reference, job / "reference.png")
         (job / "schema.json").write_text(json.dumps(SCHEMA))
-        command = ["codex", "exec", "--strict-config", "--ephemeral", "--ignore-user-config",
-                   "--ignore-rules", "--skip-git-repo-check", "--sandbox", "read-only",
-                   "--disable", "code_mode_host", "--disable", "shell_tool",
-                   "--disable", "view_image", "--disable", "image_generation",
-                   "--disable", "hooks", "--disable", "plugins", "--disable", "skill_search",
-                   "--disable", "skill_mcp_dependency_install", "-c", 'agents.enabled=false',
-                   "-c", 'web_search="disabled"', "-c", 'approval_policy="never"',
-                   "-m", MODEL, "-c", f'model_reasoning_effort="{EFFORT}"',
-                   "--json", "-C", str(job), "--output-schema", str(job / "schema.json"),
-                   "-o", str(job / "response.json"), "-i", str(job / "reference.png")]
+        images = [job / "reference.png"]
         if preview is not None:
             shutil.copyfile(preview, job / "previous.png")
-            command += ["-i", str(job / "previous.png")]
+            images.append(job / "previous.png")
+        command = restricted_command(job, MODEL, EFFORT, images)
         command.append("-")
         start = time.monotonic()
         with (run_dir / "events.jsonl").open("w") as events, (run_dir / "stderr.log").open("w") as stderr:

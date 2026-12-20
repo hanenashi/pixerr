@@ -1,7 +1,7 @@
 # PIXERR — brainstorm and battle plan
 
 Updated: 2026-12-21 (JST)
-Status: M0/M1 offline laboratory implemented; M2 experiment completed, joint visual evaluation pending.
+Status: M0–M2 implemented; M2.5 Lab L1 implemented, owner testing pending.
 
 ## 1. Why PIXERR exists
 
@@ -233,7 +233,7 @@ grid; do not evaluate only by reconstructing a hidden known sprite.
   multiple candidates) before Android UI. If useful, test more references
   and 16/64 targets under a separately approved budget.
 
-### M2.5 — PIXERR Lab (approved next development milestone)
+### M2.5 — PIXERR Lab (implemented, owner testing pending)
 
 See [PIXERR Lab brief](docs/pixerr-lab.md). M2 demonstrated genuine
 AI-composed grid artwork. Instead of preparing each subsequent experiment
@@ -284,10 +284,9 @@ Do not dilute the initial discovery question with feature checklists.
 ## 6. Current stopping point
 
 M0–M2 are implemented; one reference demonstrates technical feasibility,
-not generalized quality or artistic superiority. The next authorized
-development scope is M2.5 (PIXERR Lab), with explicit per-run inference
-consent. Stop after the Lab's mock/fixture workflow and verified acceptance
-checks, and hand control to the owner for real research experiments.
+not generalized quality or artistic superiority. M2.5 (PIXERR Lab) now provides the mock/fixture workflow, explicit per-run
+inference consent and reviewed acceptance. See [Lab usage](docs/lab-usage.md).
+The current stopping point is owner testing of the workbench.
 M3, Android development and autonomous iterations are still separate.
 
 Development and runtime artist budgets are distinct. Use Tokebako for

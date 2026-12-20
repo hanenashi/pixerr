@@ -1,0 +1,431 @@
+"""Private experiment persistence and serialized, single-shot artist jobs."""
+import base64
+import copy
+import fcntl
+import io
+import json
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import zipfile
+
+from .__main__ import atomic_write
+from .engine import (ValidationError, apply, candidate, canonical, integer, new_workspace,
+                     read_json, require, validate_workspace)
+from .lab_artist import (ALLOWLIST, DEFAULT_DIRECTION, DEFAULT_EFFORT, DEFAULT_MODEL,
+                         ArtistFailure, catalog, run_live)
+from .lab_core import SYMBOLS, baseline, digest, grid_metrics, make_patch, model_grid, receipt
+from .lab_image import MAX_UPLOAD, format_name
+from .render import png
+
+ID = re.compile(r"[a-f0-9]{32}\Z")
+MAX_STATE = 16 * 1024 * 1024
+MAX_JOBS = 64
+
+
+def identifier():
+    return secrets.token_hex(16)
+
+
+def text_field(value, maximum, label):
+    require(type(value) is str and len(value) <= maximum, f"Invalid {label}")
+    return value
+
+
+def selection_points(region, size):
+    if region is None:
+        return None
+    require(type(region) is list and len(region) == 4 and
+            all(integer(v, 0, size - 1) for v in region), "Invalid selection")
+    x0, y0, x1, y1 = region
+    require(x0 <= x1 and y0 <= y1, "Selection bounds are reversed")
+    return [[x, y] for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
+
+
+def scoped_workspace(state, region):
+    workspace = copy.deepcopy(state["workspace"])
+    workspace["selection"] = selection_points(region, workspace["width"])
+    validate_workspace(workspace)
+    return workspace
+
+
+def mock_artist(state, baseline_grid, refine, cancel):
+    """Deterministic simulation, not an aesthetic model."""
+    if cancel.wait(0.45):
+        raise ArtistFailure("Cancelled")
+    grid = copy.deepcopy(state["grid"] if refine else baseline_grid)
+    selected = None if state["selection"] is None else {tuple(p) for p in state["selection"]}
+    locked = {tuple(p) for p in state["locked"]}
+    size = state["width"]
+    for y in range(size):
+        for x in range(size):
+            point = (x, y)
+            if point in locked or (selected is not None and point not in selected):
+                grid[y][x] = state["grid"][y][x]
+                continue
+            if refine and (x + y) % 7 == 0 and grid[y][x]:
+                grid[y][x] = grid[y][x] % (len(state["palette"]) - 1) + 1
+            elif not refine and grid[y][x] and (x + y) % 9 == 0:
+                grid[y][x] = grid[y][x] % (len(state["palette"]) - 1) + 1
+    if grid == state["grid"]:
+        for y in range(size):
+            for x in range(size):
+                if (x, y) not in locked and (selected is None or (x, y) in selected):
+                    grid[y][x] = (grid[y][x] + 1) % len(state["palette"])
+                    return response_for_grid(grid, state), {"elapsed_seconds": 0.45, "usage": None}
+    return response_for_grid(grid, state), {"elapsed_seconds": 0.45, "usage": None}
+
+
+def response_for_grid(grid, state):
+    return {"version": 1, "base_revision": state["revision"],
+            "rows": ["".join(SYMBOLS[index] for index in row) for row in grid],
+            "artistic_notes": "Deterministic mock palette changes for testing the workflow."}
+
+
+class LabStore:
+    def __init__(self, root, enable_live=False, verified_choices=None, live_runner=run_live,
+                 timeout=180, mock_runner=mock_artist):
+        self.root = Path(root).resolve()
+        self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.root.chmod(0o700)
+        self.instance_lock = (self.root / ".instance.lock").open("a")
+        try:
+            fcntl.flock(self.instance_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            self.instance_lock.close()
+            raise ValidationError("Lab storage is already in use")
+        self.lock = threading.RLock()
+        self.active = None
+        self.timeout = timeout
+        self.live_runner = live_runner
+        self.mock_runner = mock_runner
+        self.capabilities = catalog()
+        self.choices = [choice for choice in self.capabilities["choices"]
+                        if verified_choices is None or (choice["model"], choice["effort"]) in verified_choices]
+        self.live_enabled = bool(enable_live and verified_choices and self.capabilities["authenticated"]
+                                 and self.choices)
+        self.threads = set()
+        with self.lock:
+            for directory in self.root.iterdir():
+                if not ID.fullmatch(directory.name) or directory.is_symlink() or not directory.is_dir():
+                    continue
+                state = self.load(directory.name)
+                changed = False
+                for job in state["jobs"]:
+                    if job["status"] in ("queued", "running"):
+                        job.update(status="failed", error="Interrupted by server restart", finished=time.time())
+                        changed = True
+                if changed:
+                    self.save(state)
+
+    def close(self):
+        with self.lock:
+            if self.active:
+                self.active[2].set()
+            threads = list(self.threads)
+        for thread in threads:
+            thread.join(timeout=self.timeout + 5)
+        self.instance_lock.close()
+
+    def directory(self, experiment):
+        require(type(experiment) is str and ID.fullmatch(experiment), "Unknown experiment")
+        path = self.root / experiment
+        require(path.is_dir() and not path.is_symlink(), "Unknown experiment")
+        return path
+
+    def safe_file(self, experiment, name):
+        path = self.directory(experiment) / name
+        require(path.parent == self.directory(experiment) and not path.is_symlink(), "Invalid artifact path")
+        return path
+
+    def load(self, experiment):
+        state = read_json(self.safe_file(experiment, "state.json"), MAX_STATE)
+        require(state["id"] == experiment, "Invalid experiment record")
+        validate_workspace(state["workspace"])
+        return state
+
+    def save(self, state):
+        data = canonical(state).encode()
+        require(len(data) <= MAX_STATE, "Experiment storage limit reached")
+        atomic_write(self.safe_file(state["id"], "state.json"), data)
+
+    def create(self, data):
+        name = text_field(data.get("name", ""), 80, "experiment name").strip() or "Untitled experiment"
+        size = data.get("size")
+        require(type(size) is int and size in (16, 32, 64), "Choose 16, 32 or 64")
+        palette = data.get("palette")
+        require(type(palette) is list and 5 <= len(palette) <= 17, "Choose 4–16 opaque colours")
+        workspace = new_workspace(size, size, palette)
+        framing = data.get("framing")
+        require(framing in ("match", "freedom"), "Invalid framing guidance")
+        instructions = text_field(data.get("instructions", DEFAULT_DIRECTION), 2000, "instructions")
+        encoded = data.get("image")
+        require(type(encoded) is str and len(encoded) <= (MAX_UPLOAD * 4 // 3 + 4), "Upload exceeds 8 MiB")
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except (ValueError, TypeError) as exc:
+            raise ValidationError("Invalid image encoding") from exc
+        require(0 < len(raw) <= MAX_UPLOAD, "Upload exceeds 8 MiB")
+        format_name(raw)
+        experiment = identifier()
+        directory = self.root / (".create-" + experiment)
+        directory.mkdir(mode=0o700)
+        try:
+            atomic_write(directory / "original.bin", raw)
+            try:
+                result = subprocess.run([sys.executable, "-m", "pixerr.lab_image",
+                                         str(directory / "original.bin"), str(directory / "source.png")],
+                                        capture_output=True, text=True, check=True, timeout=20)
+                source = json.loads(result.stdout)
+                grid = baseline(directory / "source.png", palette, size)
+            except (OSError, subprocess.SubprocessError, ValueError) as exc:
+                raise ValidationError("Invalid, unsupported or oversized reference") from exc
+            candidate(workspace, make_patch(workspace, grid))
+            state = {"id": experiment, "name": name, "created": time.time(),
+                     "source": source, "framing": framing, "instructions": instructions,
+                     "workspace": workspace, "baseline": grid, "jobs": [],
+                     "accepted_id": None, "rating": None, "comments": ""}
+            atomic_write(directory / "state.json", canonical(state).encode())
+            with self.lock:
+                directory.rename(self.root / experiment)
+                return self.view(state)
+        except Exception:
+            if directory.exists():
+                shutil.rmtree(directory)
+            raise
+
+    def list(self):
+        with self.lock:
+            result = []
+            for directory in self.root.iterdir():
+                if ID.fullmatch(directory.name) and directory.is_dir() and not directory.is_symlink():
+                    state = self.load(directory.name)
+                    result.append({"id": state["id"], "name": state["name"], "created": state["created"],
+                                   "size": state["workspace"]["width"], "revision": state["workspace"]["revision"]})
+            return sorted(result, key=lambda item: item["created"], reverse=True)
+
+    def view(self, state):
+        workspace = state["workspace"]
+        jobs = []
+        for job in state["jobs"]:
+            public = {key: value for key, value in job.items()
+                      if key not in ("proposal", "review", "request_id")}
+            public["stale"] = job["base_revision"] != workspace["revision"] and job.get("decision") is None
+            jobs.append(public)
+        return {key: state[key] for key in ("id", "name", "created", "source", "framing",
+                                           "instructions", "accepted_id", "rating", "comments")} | {
+            "size": workspace["width"], "palette": workspace["palette"], "revision": workspace["revision"],
+            "baseline_metrics": grid_metrics(state["baseline"]), "accepted_metrics": grid_metrics(workspace["grid"]),
+            "jobs": jobs}
+
+    def get(self, experiment):
+        with self.lock:
+            return self.view(self.load(experiment))
+
+    def find_job(self, state, job_id):
+        require(type(job_id) is str and ID.fullmatch(job_id), "Unknown job")
+        job = next((item for item in state["jobs"] if item["id"] == job_id), None)
+        require(job is not None, "Unknown job")
+        return job
+
+    def start(self, experiment, data):
+        request_id = data.get("request_id")
+        require(type(request_id) is str and ID.fullmatch(request_id), "Invalid request ID")
+        with self.lock:
+            state = self.load(experiment)
+            if any(job["request_id"] == request_id for job in state["jobs"]):
+                return self.view(state)
+            require(self.active is None, "Another artist job is still active")
+            require(len(state["jobs"]) < MAX_JOBS, "This experiment has reached its job limit")
+            mode, model, effort = data.get("mode"), data.get("model"), data.get("effort")
+            require(mode in ("mock", "live"), "Invalid artist mode")
+            require(effort in ALLOWLIST.get(model, ()), "Unsupported model or effort")
+            if mode == "live":
+                require(self.live_enabled and {"model": model, "effort": effort} in self.choices,
+                        "Live artist unavailable")
+                require(data.get("consent") is True, "Explicit live-job consent required")
+            refine = data.get("refine")
+            require(type(refine) is bool, "Invalid job kind")
+            revision = state["workspace"]["revision"]
+            require(integer(data.get("base_revision"), 0, 2**63 - 1) and
+                    data["base_revision"] == revision, "Stale experiment revision")
+            require(not refine or (state["accepted_id"] is not None and
+                    data.get("accepted_id") == state["accepted_id"]), "Select the current accepted version before refinement")
+            region = data.get("region")
+            require(region is None or refine, "Selection is available for refinement")
+            snapshot = scoped_workspace(state, region)
+            direction = text_field(data.get("direction", ""), 2000, "art direction")
+            job = {"id": identifier(), "request_id": request_id, "mode": mode, "model": model,
+                   "effort": effort, "refine": refine, "region": region, "direction": direction,
+                   "base_revision": revision, "status": "queued", "decision": None,
+                   "created": time.time(), "error": None, "consent": mode == "live"}
+            state["jobs"].append(job)
+            self.save(state)
+            cancel = threading.Event()
+            self.active = (experiment, job["id"], cancel)
+            thread = threading.Thread(target=self.run_job, args=(experiment, copy.deepcopy(job),
+                                       snapshot, state["baseline"], state["framing"], state["instructions"], cancel),
+                                      daemon=True)
+            self.threads.add(thread)
+            try:
+                thread.start()
+            except RuntimeError:
+                self.active = None
+                self.threads.discard(thread)
+                job.update(status="failed", error="Unable to start artist job", finished=time.time())
+                self.save(state)
+            return self.view(state)
+
+    def run_job(self, experiment, job, snapshot, base_grid, framing, instructions, cancel):
+        started = time.monotonic()
+        metadata = None
+        try:
+            with self.lock:
+                state = self.load(experiment)
+                current = self.find_job(state, job["id"])
+                if cancel.is_set() or current["status"] != "queued":
+                    return
+                current.update(status="running", started=time.time())
+                self.save(state)
+            if job["mode"] == "mock":
+                response, metadata = self.mock_runner(snapshot, base_grid, job["refine"], cancel)
+            else:
+                previous = png(snapshot, snapshot["grid"], 8) if job["refine"] else None
+                response, metadata = self.live_runner(self.safe_file(experiment, "source.png"), snapshot,
+                    job["direction"], framing, job["model"], job["effort"], previous, cancel,
+                    timeout=self.timeout, instructions=instructions)
+            grid = model_grid(response, snapshot)
+            proposal = make_patch(snapshot, grid)
+            validated = candidate(snapshot, proposal)
+            require(proposal["cells"], "Artist returned unchanged artwork")
+            preview = png(snapshot, validated, 8)
+            native = png(snapshot, validated)
+            review = receipt(snapshot, proposal, preview)
+            with self.lock:
+                state = self.load(experiment)
+                current = self.find_job(state, job["id"])
+                if cancel.is_set() or current["status"] != "running":
+                    return
+                require(state["workspace"]["revision"] == snapshot["revision"], "Stale artist proposal")
+                atomic_write(self.safe_file(experiment, job["id"] + "-preview.png"), preview)
+                atomic_write(self.safe_file(experiment, job["id"] + "-native.png"), native)
+                current.update(status="completed", proposal=proposal, review=review,
+                               review_digest=digest(canonical(review).encode()),
+                               notes=response["artistic_notes"], metrics=grid_metrics(validated),
+                               changed_cells=len(proposal["cells"]), metadata=metadata,
+                               finished=time.time())
+                self.save(state)
+        except Exception as exc:
+            with self.lock:
+                state = self.load(experiment)
+                current = self.find_job(state, job["id"])
+                if current["status"] in ("queued", "running"):
+                    message = str(exc) if isinstance(exc, (ValidationError, ArtistFailure)) else "Artist job failed"
+                    current.update(status="cancelled" if cancel.is_set() else "failed",
+                                   error=message, finished=time.time(),
+                                   metadata=metadata or {"elapsed_seconds": round(time.monotonic() - started, 2), "usage": None})
+                    self.save(state)
+        finally:
+            with self.lock:
+                if self.active and self.active[:2] == (experiment, job["id"]):
+                    self.active = None
+                self.threads.discard(threading.current_thread())
+
+    def cancel(self, experiment, job_id):
+        with self.lock:
+            state = self.load(experiment)
+            job = self.find_job(state, job_id)
+            require(job["status"] in ("queued", "running"), "Job is not active")
+            require(self.active and self.active[:2] == (experiment, job_id), "Job is not active")
+            self.active[2].set()
+            job.update(status="cancelled", error="Cancelled by owner", finished=time.time(),
+                       metadata={"elapsed_seconds": round(time.time() - job.get("started", job["created"]), 2),
+                                 "usage": None})
+            self.save(state)
+            return self.view(state)
+
+    def decide(self, experiment, job_id, accept, data):
+        with self.lock:
+            state = self.load(experiment)
+            job = self.find_job(state, job_id)
+            require(job["status"] == "completed" and job["decision"] is None, "Candidate is not pending")
+            if accept:
+                require(self.active is None, "Wait for the current job before accepting")
+                workspace = scoped_workspace(state, job["region"])
+                proposal = job["proposal"]
+                grid = candidate(workspace, proposal)
+                preview = png(workspace, grid, 8)
+                native = png(workspace, grid)
+                review = receipt(workspace, proposal, preview)
+                require(data.get("digest") == digest(canonical(review).encode()) == job["review_digest"],
+                        "Approval digest differs or candidate is stale")
+                require(review == job["review"] and
+                        self.safe_file(experiment, job_id + "-preview.png").read_bytes() == preview and
+                        self.safe_file(experiment, job_id + "-native.png").read_bytes() == native,
+                        "Reviewed artwork differs")
+                require(apply(workspace, proposal), "Unchanged candidate")
+                workspace["selection"] = state["workspace"]["selection"]
+                validate_workspace(workspace)
+                state["workspace"] = workspace
+                state["accepted_id"] = job_id
+                job.update(decision="accepted", accepted_revision=workspace["revision"],
+                           acceptance={"review_sha256": job["review_digest"], "native_sha256": digest(native)})
+            else:
+                job["decision"] = "rejected"
+            job["decided"] = time.time()
+            self.save(state)
+            return self.view(state)
+
+    def rate(self, experiment, data):
+        with self.lock:
+            state = self.load(experiment)
+            rating = data.get("rating")
+            require(rating is None or integer(rating, 1, 5), "Invalid rating")
+            comments = text_field(data.get("comments", ""), 2000, "comments")
+            job_id = data.get("job_id")
+            if job_id is not None:
+                job = self.find_job(state, job_id)
+                job.update(rating=rating, comments=comments)
+            else:
+                state.update(rating=rating, comments=comments)
+            self.save(state)
+            return self.view(state)
+
+    def image(self, experiment, kind, scale, job_id=None):
+        with self.lock:
+            state = self.load(experiment)
+            require(scale in (1, 8), "Invalid image scale")
+            if kind == "source":
+                return self.safe_file(experiment, "source.png").read_bytes()
+            if kind in ("baseline", "accepted"):
+                workspace = state["workspace"]
+                grid = state["baseline"] if kind == "baseline" else workspace["grid"]
+                return png(workspace, grid, scale)
+            require(kind == "candidate", "Unknown image")
+            job = self.find_job(state, job_id)
+            require(job["status"] == "completed", "Candidate unavailable")
+            suffix = "-native.png" if scale == 1 else "-preview.png"
+            return self.safe_file(experiment, job_id + suffix).read_bytes()
+
+    def export(self, experiment, include_source=False):
+        with self.lock:
+            state = self.load(experiment)
+            result = io.BytesIO()
+            with zipfile.ZipFile(result, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr("experiment.json", canonical(state))
+                if include_source:
+                    archive.writestr("source.png", self.image(experiment, "source", 1))
+                for kind in ("baseline", "accepted"):
+                    for scale in (1, 8):
+                        archive.writestr(f"{kind}-{scale}x.png", self.image(experiment, kind, scale))
+                for job in state["jobs"]:
+                    if job["status"] == "completed":
+                        for scale in (1, 8):
+                            archive.writestr(f"candidates/{job['id']}-{scale}x.png",
+                                             self.image(experiment, "candidate", scale, job["id"]))
+            return result.getvalue()

@@ -8,7 +8,7 @@ an AI artist must work within a real, fixed pixel grid and a controlled
 palette, rather than generate a smooth image that merely looks pixelated.
 
 **Status:** M0/M1 implemented and M2 bounded artist experiment completed.
-Next: M2.5 — reusable PIXERR Lab browser-based experiment workspace (design approved; not yet implemented).
+M2.5 PIXERR Lab L1 is implemented and ready for owner testing.
 
 - [Brainstorm and battle plan](brainstorm.md): product idea, architecture,
   experiments, milestones and acceptance checks.
@@ -16,12 +16,21 @@ Next: M2.5 — reusable PIXERR Lab browser-based experiment workspace (design ap
 - [Agent instructions](AGENTS.md): project-specific rules and the
   [Tokebako](https://github.com/hanenashi/tokebako/blob/main/knowhow.md)
   development workflow.
-- [PIXERR Lab brief](docs/pixerr-lab.md): next development milestone and acceptance checks.
+- [PIXERR Lab brief](docs/pixerr-lab.md): requirements and acceptance checks.
 - [Beechan handoff](docs/beechan-start.md): original CLI task.
 
 The first experiment is a headless pixel-art workspace on Linux, not an
 Android build. If the artistic approach proves useful, reuse the relevant
 TRACERR native Android components without changing TRACERR itself.
+
+## PIXERR Lab
+
+![Desktop mock experiment](experiments/lab-demo/desktop.png)
+
+Start on Beechan with `python3 -m pixerr.lab`. The server binds to loopback
+port 8796 and starts in mock mode. See the [Lab usage and Teneichan access guide](docs/lab-usage.md)
+for token access, the authenticated SSH tunnel, explicitly enabled live
+jobs and exports. See [public-safe demonstration artifacts](experiments/lab-demo/README.md).
 
 ## M2 artist experiment
 
@@ -31,7 +40,7 @@ TRACERR native Android components without changing TRACERR itself.
 
 ## Offline laboratory
 
-Requires Python 3.10+ on Linux. No external Python packages are needed.
+The offline M1 engine requires Python 3.10+ on Linux. The full Lab tests also use GdkPixbuf GI and FFmpeg as described in the Lab guide.
 Run from the repository root.
 
 ```sh
