@@ -1,7 +1,7 @@
 # PIXERR — brainstorm and battle plan
 
 Updated: 2026-12-21 (JST)
-Status: initial design; implementation and experiments not yet started.
+Status: M0/M1 offline laboratory implemented; M2 artistic experiment pending authorization.
 
 ## 1. Why PIXERR exists
 

@@ -7,8 +7,8 @@ An experimental AI-assisted pixel-art editor, and a sibling project to
 an AI artist must work within a real, fixed pixel grid and a controlled
 palette, rather than generate a smooth image that merely looks pixelated.
 
-**Status:** design and initial proof-of-concept planning. No application or
-AI integration is implemented yet.
+**Status:** M0 preflight and M1 offline laboratory implemented. Live artistic
+inference is the next proposed milestone.
 
 - [Brainstorm and battle plan](brainstorm.md): product idea, architecture,
   experiments, milestones and acceptance checks.
@@ -21,3 +21,29 @@ AI integration is implemented yet.
 The first experiment is a headless pixel-art workspace on Linux, not an
 Android build. If the artistic approach proves useful, reuse the relevant
 TRACERR native Android components without changing TRACERR itself.
+
+## Offline laboratory
+
+Requires Python 3.10+ on Linux. No external Python packages are needed.
+Run from the repository root.
+
+```sh
+python3 -m unittest discover -s tests -v
+mkdir -p runs/bird
+python3 -m pixerr init runs/bird/workspace.json fixtures/bird-settings.json
+python3 -m pixerr mock runs/bird/workspace.json > runs/bird/proposal.json
+python3 -m pixerr preview runs/bird/workspace.json runs/bird/proposal.json runs/bird/candidate.png --scale 8
+python3 -m pixerr reject runs/bird/workspace.json runs/bird/proposal.json
+python3 -m pixerr mock runs/bird/workspace.json --invalid > runs/bird/invalid.json
+python3 -m pixerr apply runs/bird/workspace.json runs/bird/invalid.json
+# Expected exit 1, unchanged workspace.
+python3 -m pixerr apply runs/bird/workspace.json runs/bird/proposal.json
+python3 -m pixerr export runs/bird/workspace.json runs/bird/native.png
+python3 -m pixerr undo runs/bird/workspace.json
+python3 -m pixerr redo runs/bird/workspace.json
+python3 -m pixerr inspect runs/bird/workspace.json
+```
+
+![Original synthetic bird, 8× integer preview](fixtures/bird-8x.png)
+
+[Native 32×32 PNG](fixtures/bird.png) · [Patch format and review workflow](docs/laboratory.md)
