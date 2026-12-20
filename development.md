@@ -357,3 +357,21 @@ as subsets rather than added to totals.
   SSH-forwarded HTTP 200 on the handoff port. Stopped the disposable
   QA server. No real artist call was made; the owner can individually
   authorize a job once ready.
+
+## 2026-12-21 — Lab L2 planning after initial owner testing
+
+- Owner reported successful first real portrait draft via the running
+  Lab. Screenshot shows Sol/medium, 64×64, approximately 41.87 s and
+  intentionally cartoonish instructions. The portrait is private; this
+  is a qualitative owner-provided observation, not a public artifact
+  or independently reproduced run.
+- Existing Lab code uses M2 bird palette by default; owner wants live
+  reference-derived palette. Existing fresh draft attaches the source
+  but no baseline seed, whereas refinement uses accepted art. Plan L2A
+  source palette/locks/eyedropper/live deterministic preview and L2B
+  Freehand/Guided/Hybrid baseline-seeded draft modes in docs/lab-roadmap.md.
+- Preserve old experiment settings, art, exact approval receipts and
+  data privacy; do not auto-accept the baseline. Proposed L3 smarter
+  preprocessing/starting-grid work is separate from the authorized L2.
+- Planning only; no implementation, live inference, new tests, server
+  changes or copying of the owner's reference performed.

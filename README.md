@@ -8,7 +8,7 @@ an AI artist must work within a real, fixed pixel grid and a controlled
 palette, rather than generate a smooth image that merely looks pixelated.
 
 **Status:** M0/M1 implemented and M2 bounded artist experiment completed.
-M2.5 PIXERR Lab L1 is implemented and ready for owner testing.
+M2.5 PIXERR Lab L1 is implemented and owner testing is underway. Next: L2 live palette and baseline-seeded artist modes.
 
 - [Brainstorm and battle plan](brainstorm.md): product idea, architecture,
   experiments, milestones and acceptance checks.
@@ -17,6 +17,7 @@ M2.5 PIXERR Lab L1 is implemented and ready for owner testing.
   [Tokebako](https://github.com/hanenashi/tokebako/blob/main/knowhow.md)
   development workflow.
 - [PIXERR Lab brief](docs/pixerr-lab.md): requirements and acceptance checks.
+- [Lab improvement roadmap](docs/lab-roadmap.md): L2 source palettes and seeded artists; future L3 preprocessing research.
 - [Beechan handoff](docs/beechan-start.md): original CLI task.
 
 The first experiment is a headless pixel-art workspace on Linux, not an

@@ -259,3 +259,10 @@ consent remain non-negotiable.
 > and exact pixel invariants. Test desktop/mobile UI, record commands,
 > findings and limitations, commit/push public-safe code and artifacts
 > normally. Stop after L1 handoff; no Android or persistent app-server yet.
+
+## 8. Follow-on roadmap
+
+L1 is implemented. See [Lab improvement roadmap](lab-roadmap.md) for
+the next approved L2A/L2B pass (reference-derived live palette and
+baseline-seeded artist) and proposed L3 preprocessing research.
+The original L1 brief above remains as historical acceptance criteria.
