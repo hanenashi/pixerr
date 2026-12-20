@@ -1,0 +1,13 @@
+name = "pixerr_worker"
+description = "Implement a bounded PIXERR change with exclusive file scope and acceptance check."
+model = "gpt-5.6-luna"
+model_reasoning_effort = "low"
+
+developer_instructions = """
+Read relevant AGENTS.md and milestone constraints. Edit only assigned
+files, preserve owner/concurrent edits and fixtures. Enforce indexed grid,
+palette/region/revision invariants and atomic validation; test with synthetic
+fixtures. Run smallest relevant tests and report paths, results, scope
+conflicts and remaining uncertainty. No live inference, external actions
+or service deployment. Do not delegate, commit, push, or publish.
+"""

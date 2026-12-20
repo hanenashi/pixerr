@@ -1,0 +1,16 @@
+# Local Python artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+# Private local inputs, outputs, model jobs and machine configuration
+local/
+runs/
+scratch/
+*.local
+.env
+.env.*
+!.env.example
