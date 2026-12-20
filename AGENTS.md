@@ -66,3 +66,13 @@ controls milestone scope.
   public listener, APK release, or unrelated feature expansion. Ask before
   expanding the authorized milestone. Preserve owner edits and integrate
   through ordinary non-destructive Git operations.
+
+## Artifact handoff
+
+- The owner requests that completed milestone artifacts be pushed to GitHub
+  alongside code and documentation. Include reproducible, public-safe
+  synthetic fixtures, validated proposals, native PNGs, integer previews
+  and relevant evaluation summaries in ordinary milestone commits.
+- Keep private references, unapproved third-party art, credentials and
+  raw session data local. Publish only artifacts approved for this public
+  repository.

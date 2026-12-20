@@ -88,3 +88,10 @@ results as successful live-model / handset validation.
   live-model draft and request up to two revisions only with owner
   authorization. Record native and 8× images, structural checks,
   elapsed/usage data and human quality ratings. Stop here before M2.
+
+## Artifact handoff preference
+
+- Owner requested ongoing GitHub publication of produced artifacts with
+  milestone commits. M1 settings, valid/invalid proposals, native PNG and
+  8× preview are already tracked on origin/main. Future public-safe
+  milestone artifacts will accompany the code and documentation.
