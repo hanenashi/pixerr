@@ -9,5 +9,6 @@ default_subagent_model = "gpt-5.6-luna"
 default_subagent_reasoning_effort = "low"
 
 [features]
-# Historical Tokebako preset; verify CLI/catalog and effective V1 limits locally.
+# Verified on Beechan CLI 0.174.0 with the code-mode loopback harness.
+# Revalidate V1 routing and enforcement after CLI/catalog changes.
 multi_agent_v2 = false

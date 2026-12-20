@@ -95,3 +95,51 @@ results as successful live-model / handset validation.
   milestone commits. M1 settings, valid/invalid proposals, native PNG and
   8× preview are already tracked on origin/main. Future public-safe
   milestone artifacts will accompany the code and documentation.
+
+## 2026-12-21 — Tokebako orchestration revalidation
+
+The owner authorized exact-worktree trust and controlled orchestration tests.
+Added the explicit PIXERR trust entry in Beechan's user-level Codex config.
+The real checkout's `codex app-server --strict-config --stdio` config/read
+now confirms the project layer loaded, Luna/low, agents enabled, two open
+threads maximum, depth 1, default Luna/low and multi_agent_v2=false.
+No other user-level configuration was changed.
+
+The cause of the M0 finding was the wire representation. On CLI 0.174.0,
+`codex debug models` reports Luna as V1 and Astra as V2, both with
+`tool_mode=code_mode_only`. The initial mock inspected the top-level
+Responses `tools` array, which is empty. Tool declarations instead appear
+in an input item of type `additional_tools`; the `functions.exec` custom
+tool exposes nested tools through `ALL_TOOLS`. A scripted exec discovery
+call found the V1 spawn tool and all three PIXERR roles with the expected
+model/effort. This supersedes the provisional M0 solo-only finding.
+
+Reused the TRACERR/Kiwoun disposable trusted Codex home and scripted
+loopback Responses methodology, adapted to code mode. The reproducible
+harness is `python3 scripts/validate_orchestration.py`. It uses
+`codex exec --strict-config --ephemeral --json --sandbox read-only` with
+a minimal credential-free environment and checks actual request routing
+and tool results. It emits only summarized pass/fail evidence.
+
+| Check | Actual result |
+| --- | --- |
+| Role discovery | PIXERR explorer, worker and reviewer selectable |
+| Effective routing | Primary and all three roles sent gpt-5.6-luna/low requests |
+| Orchestration | V1 spawn, wait and close tools invoked successfully |
+| Two open threads | Both explorer and worker completed |
+| Third open thread | Rejected with agent thread limit reached |
+| Close and reuse | Closed completed explorer, successfully spawned and completed reviewer |
+| Depth 1 | Explorer attempted spawn with free slot, tool unavailable; no grandchild request |
+| Solo override | Astra/high, agents disabled, spawn unavailable; only primary requests |
+
+All three scripted scenarios passed on the final harness. A first harness
+revision mishandled string-form tool outputs; corrected parsing for both
+string and structured outputs and reran all scenarios successfully.
+The nine existing laboratory tests also passed. No paid inference,
+artist evaluation or application changes were required. The original
+project preset is verified on this installed CLI/catalog and remains
+the default for fresh PIXERR Codex CLI sessions. Use up to two narrowly
+scoped subagents when justified, close completed threads and do not nest.
+Revalidate after changes to CLI/catalog/config. Live model availability
+and behavior in other client runtimes remain outside this mock evidence.
+M2 remains pending separate authorization.
