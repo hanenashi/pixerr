@@ -7,8 +7,8 @@ An experimental AI-assisted pixel-art editor, and a sibling project to
 an AI artist must work within a real, fixed pixel grid and a controlled
 palette, rather than generate a smooth image that merely looks pixelated.
 
-**Status:** M0 preflight and M1 offline laboratory implemented. Live artistic
-inference is the next proposed milestone.
+**Status:** M0/M1 implemented and M2 bounded artist experiment completed.
+Joint visual evaluation is pending.
 
 - [Brainstorm and battle plan](brainstorm.md): product idea, architecture,
   experiments, milestones and acceptance checks.
@@ -21,6 +21,12 @@ inference is the next proposed milestone.
 The first experiment is a headless pixel-art workspace on Linux, not an
 Android build. If the artistic approach proves useful, reuse the relevant
 TRACERR native Android components without changing TRACERR itself.
+
+## M2 artist experiment
+
+![M2 side-by-side bird comparison](experiments/m2/comparison.png)
+
+[Reference, palette, proposals, artworks and evaluation](experiments/m2/README.md)
 
 ## Offline laboratory
 

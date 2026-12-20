@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Amber-breasted river bird</title>
+  <desc>Original stylized natural-history illustration, with flowing curves, feather clusters and shaded plumage on a transparent background.</desc>
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#7ec9b7"/><stop offset=".35" stop-color="#327f83"/><stop offset="1" stop-color="#244858"/>
+    </linearGradient>
+    <linearGradient id="breast" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fce0a1"/><stop offset=".35" stop-color="#efae61"/><stop offset=".75" stop-color="#c46b43"/><stop offset="1" stop-color="#914336"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2=".9">
+      <stop stop-color="#61aaa2"/><stop offset=".5" stop-color="#286d77"/><stop offset="1" stop-color="#253c4c"/>
+    </linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#8bd3bb"/><stop offset=".38" stop-color="#4a9a93"/><stop offset="1" stop-color="#245566"/>
+    </linearGradient>
+    <linearGradient id="beak" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#656260"/><stop offset=".45" stop-color="#303a43"/><stop offset="1" stop-color="#202d35"/>
+    </linearGradient>
+  </defs>
+  <!-- Splayed tail: two long overlapping feathers, and a shorter lower feather. -->
+  <path d="M200 317 C168 349 118 388 60 408 C55 411 52 403 57 395 L154 303 Z" fill="#244858" stroke="#263840" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M192 317 C142 346 99 370 43 382 C37 382 36 376 43 371 L144 292 Z" fill="url(#wing)" stroke="#263840" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M68 373 Q125 348 177 313 M78 395 Q135 363 187 326" fill="none" stroke="#5aa5a5" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Large body and warm throat, with a rounded flowing outline. -->
+  <path d="M113 269 C132 207 183 167 237 151 C294 138 330 161 356 199 C397 259 377 329 342 365 C312 395 265 407 213 387 C154 366 101 319 113 269 Z" fill="url(#back)" stroke="#263840" stroke-width="4.5"/>
+  <path d="M294 177 C330 172 358 201 373 240 C389 284 368 333 338 365 C310 392 271 402 232 388 C264 364 275 341 265 311 C253 275 261 214 294 177 Z" fill="url(#breast)"/>
+  <path d="M351 224 Q380 262 355 309 Q339 340 313 350 Q334 303 322 256 Z" fill="#f6c980" opacity=".63"/>
+  <path d="M278 342 Q289 363 313 370 M299 324 Q322 339 332 327 M326 298 Q345 306 354 289" fill="none" stroke="#d28b52" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+  <!-- Layered wing coverts and flights. -->
+  <path d="M119 257 C152 212 206 201 253 224 C291 243 281 286 248 319 C218 351 174 366 115 354 C93 348 92 332 107 311 C96 294 105 276 119 257 Z" fill="url(#wing)" stroke="#294a52" stroke-width="3"/>
+  <g fill="#367c86" stroke="#28535e" stroke-width="2.2">
+    <path d="M139 282 Q190 259 243 259 Q248 276 229 299 Q184 334 110 344 Q103 337 117 324 Z"/>
+    <path d="M158 296 Q206 274 250 277 Q249 299 225 318 Q178 352 125 350 Q119 344 135 331 Z" fill="#2a6473"/>
+    <path d="M171 313 Q215 292 253 292 Q242 320 212 337 Q171 359 144 356 Q137 351 151 340 Z" fill="#284b60"/>
+  </g>
+  <g fill="#6cb0a6" stroke="#427e82" stroke-width="2">
+    <path d="M127 259 Q146 237 180 236 Q195 244 184 258 Q160 276 132 278 Q117 277 127 259 Z"/>
+    <path d="M176 245 Q198 227 224 239 Q240 250 229 265 Q201 281 179 272 Q166 263 176 245 Z"/>
+    <path d="M213 258 Q238 243 255 259 Q265 271 249 284 Q221 297 205 284 Q196 277 213 258 Z"/>
+  </g>
+  <g stroke="#91c9b5" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85">
+    <path d="M141 255 Q158 244 174 247"/><path d="M188 245 Q202 239 216 246"/><path d="M220 266 Q234 258 245 265"/>
+  </g>
+  <!-- Head, cheek mask and pale collar. -->
+  <path d="M238 168 C234 116 263 68 312 61 C361 54 399 85 411 127 C421 163 398 192 362 210 C321 230 276 222 248 196 Z" fill="url(#head)" stroke="#263840" stroke-width="4.5"/>
+  <path d="M253 167 C275 165 289 180 309 186 C330 192 366 186 391 160 C384 190 367 209 342 220 C306 229 271 213 252 192 Z" fill="#f7e1b3"/>
+  <path d="M247 134 C258 111 285 103 313 111 C339 117 357 132 389 133 C397 145 394 160 382 169 C351 169 325 163 304 156 C280 149 267 158 250 164 Z" fill="#326f78"/>
+  <path d="M266 111 Q277 87 309 81 Q332 77 351 88 M282 105 Q308 90 336 96 M301 111 Q326 104 345 113" fill="none" stroke="#a4ddc3" stroke-width="4" stroke-linecap="round" opacity=".85"/>
+  <path d="M267 178 Q278 187 294 190 M282 196 Q295 205 313 207" fill="none" stroke="#ddc69c" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Keen large dark eye with warm iris and reflection. -->
+  <ellipse cx="361" cy="130" rx="20" ry="19" fill="#e6b66f" stroke="#24444e" stroke-width="3.2"/>
+  <ellipse cx="363" cy="130" rx="13.5" ry="14" fill="#202d35"/>
+  <circle cx="358" cy="124" r="4.7" fill="#fff4d8"/>
+  <circle cx="368" cy="136" r="2" fill="#7b9990"/>
+  <!-- Distinctive pointed beak with a two-part seam. -->
+  <path d="M396 141 Q426 130 472 151 Q480 156 473 160 L407 172 Q393 168 396 141 Z" fill="url(#beak)" stroke="#263840" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M407 155 Q440 153 472 157" fill="none" stroke="#a6957a" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Two bent feet, unobstructed. -->
+  <g stroke="#574338" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M236 379 L230 411 L217 431 L198 438 M217 431 L239 437 M229 416 L250 424"/>
+    <path d="M282 386 L280 413 L270 434 L252 442 M270 434 L296 439 M280 415 L304 425"/>
+  </g>
+  <g stroke="#c69b70" stroke-width="4" fill="none" stroke-linecap="round">
+    <path d="M235 382 L230 408 L218 430 L199 437 M219 430 L238 436 M231 415 L249 423"/>
+    <path d="M282 389 L280 411 L270 432 L253 441 M271 433 L295 438 M282 414 L302 424"/>
+  </g>
+</svg>

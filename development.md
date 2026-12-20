@@ -143,3 +143,111 @@ scoped subagents when justified, close completed threads and do not nest.
 Revalidate after changes to CLI/catalog/config. Live model availability
 and behavior in other client runtimes remain outside this mock evidence.
 M2 remains pending separate authorization.
+
+## 2026-12-21 — M2 bounded artistic comparison
+
+- Owner authorized one original bird reference, a 32×32 target, fixed
+  8–12 opaque colours, one draft and at most two additional requested
+  passes. Revalidated Tokebako on the target using
+  `python3 ../tokebako/scripts/validate_orchestration.py .`; cap, depth,
+  role routing, slot reuse and solo override all passed. Development
+  work stayed direct and artist inference used a separate solo session.
+- Created original 512×512 SVG/PNG river bird with smooth curves, shaded
+  teal plumage, orange breast, cream cheek, eye, tail and feet. No
+  target pixel grid was used to construct the reference. Fixed 12 opaque
+  sRGB colours plus transparent black before running A, B or C.
+  FFmpeg 7.1.5 with librsvg rendered the reference and comparison. No
+  package installation or privileged operations were needed.
+- CLI 0.174.0 login status confirmed existing ChatGPT authentication.
+  The local catalog lists gpt-6.1-terra with text/image input and visual
+  understanding. Chose Terra/medium for the artist. Ran each explicit
+  job via `scripts/m2_artist.py`, a new temporary non-project directory
+  with attached images and a structured output schema. Used
+  `codex exec --strict-config --ephemeral --ignore-user-config
+  --ignore-rules --skip-git-repo-check --sandbox read-only`, disabled
+  agents, code_mode_host, shell_tool, view_image, image_generation,
+  hooks, plugins, skill_search, skill_mcp_dependency_install, web search,
+  and approval requests. Actual credentials remained in the existing
+  CLI auth mechanism. The job had a 180-second timeout and per-job logs
+  remained in ignored storage.
+- Before inference, a credential-free loopback mock tested the artist
+  restrictions and confirmed a scripted nested `functions.exec` call
+  returned `code-mode host is disabled`. All three actual live sessions
+  emitted the expected fail-closed code-mode diagnostic and completed
+  with an agent message and usage event. No tool-execution events were
+  observed. This restricted artist path deliberately differs from the
+  verified development orchestration preset. No sudo/package installation
+  was used. No live provider prices or monetary quota figures were
+  available, so report only measured runtime and CLI usage.
+- A: area-average 16×16 source blocks in premultiplied sRGB, alpha
+  threshold 128, nearest opaque palette entry by squared RGB distance.
+  Accepted 308 changed cells; 308 opaque cells, 11 opaque colours used.
+- B: initial structured response had 32 rows but row 25 contained 31
+  symbols. It was rejected before mutation. Retained the original
+  rejected response in the artifact set and counted a correction call
+  against the authorized additional-pass budget. Strengthened the
+  schema to require exactly 32 rows and a 32-symbol pattern. The second
+  call produced a valid composition against blank revision 0 with
+  439 changed/opaque cells, using 10 opaque colours.
+- C: sent the original and B's exact enlarged 8× preview with B's grid
+  for coordinates and requested artistic refinement. The coordinator
+  noted the tight right margin, narrow breast and tiny feet. The model
+  widened the breast, repositioned the beak and separated toes. The
+  candidate changed 44 cells from B, with 447 opaque cells and 10 opaque
+  colours. B reached x=31; C ends at x=30. Both have a y=30 lower bound
+  and x=1 left bound. One repair and one visual pass consumed the two
+  authorized additional calls; no further inference.
+- Each candidate was converted to a changed-cell proposal and validated
+  by the existing engine. A and B started from separate empty workspaces.
+  C applied against B's accepted revision 1, resulting in revision 2.
+  All three previews were visually inspected by the development
+  coordinator before explicitly passing the corresponding SHA-256
+  review digest to `scripts/m2_lab.py approve`. Review records bind the
+  canonical workspace, proposal, scale and exact preview bytes; approval
+  recomputes all values under the existing workspace lock and rejects
+  a changed proposal, state, preview or digest. Acceptance is experimental
+  coordinator review; the owner's artistic approval is pending joint
+  visual evaluation.
+
+### Live inference evidence
+
+All calls used **gpt-6.1-terra / medium**, exited 0 and completed.
+The first output was structurally invalid and was never accepted.
+
+| Job | Elapsed seconds | Input tokens | Cached input | Output tokens | Reasoning output | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| B initial draft | 13.22 | 9,609 | 0 | 514 | 57 | Rejected row length |
+| B correction | 11.91 | 10,044 | 0 | 453 | 0 | Accepted B |
+| C visual refinement | 15.68 | 10,214 | 7,296 | 549 | 96 | Accepted C |
+| Total (3 jobs) | 40.81 | 29,867 | 7,296 | 1,516 | 153 | Two accepted live patches |
+
+Cache-write input tokens were zero for every call. Token columns are
+as reported by the CLI, with cached input and reasoning output reported
+as subsets rather than added to totals.
+
+### Verification and visual findings
+
+- `python3 -m unittest discover -s tests -v`: all 12 tests passed.
+  New tests cover malformed row rejection and digest-bound approval
+  rejecting changed proposals, changed preview bytes, wrong digest,
+  and stale state. `python3 -m compileall -q pixerr scripts tests` passed.
+- `python3 scripts/m2_verify.py`: reproduced A, replayed all three
+  proposals using the engine, checked B/C response grids and acceptance
+  digests, independently decoded six PNGs with FFmpeg and checked every
+  RGBA pixel against the expected palette, including transparency and
+  exact 8× block uniformity. Source SVG/PNG, palette, accepted proposals,
+  previews, native PNGs, comparison, structured responses and usage
+  summaries are published under `experiments/m2/`.
+- Coordinator visual observation: A does capture the original pose and
+  feather shading but its eye is a muddy small cluster. B deliberately
+  creates a larger bright eye, graphic contour, cream cheek and simpler
+  wing clusters. It reaches the right boundary and the feet are small.
+  C makes a restrained improvement in beak margin and foot definition
+  and plumps the amber breast. It is visibly close to B, with only 44
+  changed cells; it does not establish that repeated feedback would
+  consistently improve artistic quality.
+- Human 1–5 ratings remain open in the [M2 evaluation sheet](experiments/m2/README.md).
+  A single original illustration and one valid refinement demonstrate
+  feasibility and structural correctness, not broader model superiority.
+  Stop after M2 for joint visual evaluation. No Android, persistent
+  inference service, or M3 implementation.

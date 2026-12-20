@@ -1,0 +1,56 @@
+[
+  {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium",
+    "base_revision": 0,
+    "elapsed_seconds": 13.22,
+    "exit_code": 0,
+    "completed": true,
+    "timed_out": false,
+    "usage": {
+      "input_tokens": 9609,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 514,
+      "reasoning_output_tokens": 57
+    },
+    "job": "b",
+    "result": "rejected: row 25 had 31 symbols"
+  },
+  {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium",
+    "base_revision": 0,
+    "elapsed_seconds": 11.91,
+    "job": "b-repair",
+    "exit_code": 0,
+    "completed": true,
+    "timed_out": false,
+    "usage": {
+      "input_tokens": 10044,
+      "cached_input_tokens": 0,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 453,
+      "reasoning_output_tokens": 0
+    },
+    "result": "accepted B"
+  },
+  {
+    "model": "gpt-6.1-terra",
+    "reasoning_effort": "medium",
+    "base_revision": 1,
+    "elapsed_seconds": 15.68,
+    "job": "c",
+    "exit_code": 0,
+    "completed": true,
+    "timed_out": false,
+    "usage": {
+      "input_tokens": 10214,
+      "cached_input_tokens": 7296,
+      "cache_write_input_tokens": 0,
+      "output_tokens": 549,
+      "reasoning_output_tokens": 96
+    },
+    "result": "accepted C"
+  }
+]
