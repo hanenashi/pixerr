@@ -1,0 +1,34 @@
+#batch-lab { max-width: 1380px; margin: auto; display: grid; gap: 14px; }
+#batch-lab[hidden], #batch-lab [hidden] { display: none !important; }
+#batch-lab .panel { padding: 16px; }
+#batch-lab label { display: block; margin: 6px 0; }
+#batch-lab .checkbox { display: flex; align-items: center; gap: 6px; }
+.batch-actions, .batch-axes { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0; }
+.batch-axes > * { flex: 1 1 150px; min-width: 0; }
+.batch-axes fieldset { align-self: stretch; }
+.batch-palette { border: 1px solid var(--border, #47515c); padding: 10px; margin: 8px 0; border-radius: 8px; }
+.batch-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.batch-swatch { width: 38px; text-align: center; }
+.batch-swatch input[type=color] { width: 36px; padding: 0; min-height: 30px; }
+.batch-gallery { display: grid; grid-template-columns: repeat(auto-fill,minmax(145px,1fr)); gap: 8px; }
+.batch-card { text-align: left; display: grid; gap: 5px; min-width: 0; padding: 8px; }
+.batch-card[aria-pressed=true] { outline: 2px solid #e4b85c; }
+.batch-art { overflow: auto; min-height: 82px; display: flex; align-items: center; justify-content: safe center; padding: 4px; }
+.batch-art img { image-rendering: pixelated; max-width: none; flex: none; }
+.batch-compare { display: grid; grid-template-columns: repeat(auto-fit,minmax(175px,1fr)); gap: 8px; }
+.batch-pixel { position: relative; flex: none; }
+.batch-pixel img { display: block; }
+.batch-pixel.grid::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(to right,#ffffff40 1px,transparent 1px),linear-gradient(to bottom,#ffffff40 1px,transparent 1px); background-size: var(--step) var(--step); }
+.batch-digest { overflow-wrap: anywhere; font-size: .8rem; }
+#batch-order { max-height: 320px; overflow: auto; }
+#batch-stats-table { overflow: auto; }
+#batch-stats-table table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+#batch-stats-table td, #batch-stats-table th { padding: 7px; border-bottom: 1px solid #46515a; text-align: left; vertical-align: top; }
+@media(max-width:700px) { .batch-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); } .batch-compare { grid-template-columns: 1fr; } #batch-lab .panel { padding: 11px; } }
+#batch-lab > *, #batch-lab .panel, #batch-lab details, #batch-review, #batch-compare > * { min-width: 0; }
+#batch-lab p, #batch-lab small, #batch-lab strong { overflow-wrap: anywhere; }
+#batch-lab .batch-gallery { min-width: 0; }
+#batch-lab .batch-art { max-width: 100%; }
+#batch-lab .batch-card { max-width: 100%; }
+#batch-lab .batch-actions button { white-space: normal; }
+#batch-lab .batch-axes select { width: 100%; }

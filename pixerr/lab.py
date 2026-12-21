@@ -125,6 +125,8 @@ class LabHandler(BaseHTTPRequestHandler):
                 return
             route = url.path
             assets = {"/": ("index.html", "text/html; charset=utf-8"),
+                      "/batch.js": ("batch.js", "text/javascript; charset=utf-8"),
+                      "/batch.css": ("batch.css", "text/css; charset=utf-8"),
                       "/app.js": ("app.js", "text/javascript; charset=utf-8"),
                       "/style.css": ("style.css", "text/css; charset=utf-8")}
             if not mutate and route in assets:
@@ -217,6 +219,18 @@ class LabHandler(BaseHTTPRequestHandler):
             elif mutate and tail == ["resume"]:
                 self.body()
                 self.reply(201, batch.resume(batch_id, session))
+            elif not mutate and len(tail) == 4 and tail[0] == "image":
+                self.reply(200, batch.image(batch_id, tail[1], int(tail[2]), tail[3]), "image/png")
+            elif not mutate and tail == ["export"]:
+                self.reply(200, batch.export(batch_id, query.get("include_source") == ["1"]), "application/zip",
+                           {"Content-Disposition": 'attachment; filename="pixerr-batch.zip"'})
+            elif mutate and len(tail) == 3 and tail[0] == "attempts":
+                if tail[2] == "rate":
+                    self.reply(200, batch.rate(batch_id, tail[1], self.body(), session))
+                elif tail[2] == "fork":
+                    self.reply(201, batch.fork(batch_id, tail[1], self.body()))
+                else:
+                    self.error(404, "Unknown attempt action")
             else:
                 self.error(404, "Unknown batch endpoint")
             return

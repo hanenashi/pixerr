@@ -264,7 +264,7 @@ class LabStore:
             "size": workspace["width"], "palette": workspace["palette"], "revision": workspace["revision"],
             "palette_locks": state.get("palette_locks", [False] * (len(workspace["palette"]) - 1)),
             "baseline_metrics": grid_metrics(state["baseline"]), "accepted_metrics": grid_metrics(workspace["grid"]),
-            "jobs": jobs}
+            "jobs": jobs, "parent": state.get("parent")}
 
     def get(self, experiment):
         with self.lock:
@@ -400,7 +400,7 @@ class LabStore:
                     message = str(exc) if isinstance(exc, (ValidationError, ArtistFailure)) else "Artist job failed"
                     current.update(status="cancelled" if cancel.is_set() else "failed",
                                    error=message, finished=time.time(),
-                                   metadata=metadata or {"elapsed_seconds": round(time.monotonic() - started, 2), "usage": None})
+                                   metadata=metadata or getattr(exc, "metadata", None) or {"elapsed_seconds": round(time.monotonic() - started, 2), "usage": None})
                     self.save(state)
         finally:
             with self.lock:

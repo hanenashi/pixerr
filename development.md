@@ -523,3 +523,104 @@ as subsets rather than added to totals.
   source, screenshots, code, tests or deployment changed. Next: implement
   L2C1/L2C2 with mock/synthetic QA, then let the owner approve a specific
   live plan in the Lab. L3/M3/Android remain deferred.
+
+## 2026-12-21 — L2C1 bounded Batch Lab
+
+- Updated main to the owner-approved roadmap at b5d8456. Read the
+  project instructions and validated the actual local orchestration
+  configuration using `python3 ../tokebako/scripts/validate_orchestration.py .`
+  (Codex CLI 0.174.0). Disposable Tokebako checks passed role discovery,
+  V1 selection, the two-thread ceiling, nesting restriction and solo
+  mode. Primary worked directly on integration without subagents.
+- The batch planner freezes one explicitly selected saved reference,
+  its normalized frame and framing, explicit named palettes and locks,
+  size, strategy, model/effort, directions, repeats, condition-specific
+  deterministic baseline grids and previews, exact input prompts and
+  independent run IDs. A deterministic shuffle interleaves conditions.
+  The 24-job starter uses three strategies, two 12-opaque-colour
+  palettes, four repeats, 32×32 and Sol/medium. The single-palette
+  variant has 12 jobs; editable axes allow smaller targeted plans.
+- The immutable plan digest and expiring nonce are bound to the current
+  authenticated Lab session and consumed durably before launch. Live
+  requires explicit consent to the frozen mode/count/time limits. The
+  default safety ceiling is 64 attempts (`--batch-cap`), 180 seconds
+  maximum per invocation, plus an overall selected deadline. A shared
+  sequential slot owns both manual and batch jobs. Each dispatch is
+  persisted before calling the existing restricted artist adapter.
+  Every dispatched attempt counts, including invalid, cancelled, failed
+  and uncertain outcomes. No replay, automatic repair, model escalation
+  or follow-up invocation. Provider/auth/quota/safety failures halt;
+  ordinary validation failures and timeouts can continue within budget.
+  The deadline is conservative to whole seconds, and termination can
+  include the existing process cleanup grace period.
+- Private frozen plans and attempts are atomically stored in `.batches/`
+  under the existing private Lab root. Restart marks in-flight and
+  queued jobs interrupted. An explicit remaining plan selects only
+  never-dispatched jobs, preserves conditions and relative order, and
+  needs fresh approval. Simultaneous or repeated resume requests
+  return the same child plan. Existing private manual experiments
+  remain separate and their canonical artwork cannot be modified by
+  batch execution. First implementation commit a9e3c19.
+
+## 2026-12-21 — L2C2 results laboratory and mock acceptance
+
+- The mobile-friendly Batch Lab view sits beside the existing manual
+  workbench. Review every attempt including failed/no-result states,
+  filter the gallery across the frozen axes, pin a candidate to compare
+  with another at one integer zoom, view the source and each applicable
+  baseline, and toggle grid overlays. Blind rating uses a stored shuffled
+  order with condition labels and plan details hidden until reveal.
+  This is an interface aid; recognizable palettes and authenticated
+  access to the underlying plan remain. Four independently editable
+  1–5 ratings (or unrated), comments and favourites are separate from
+  acceptance. Group statistics include sample, success, invalid/failure
+  counts, median/min/max duration, reported usage and unrated counts.
+  Unknown usage is preserved; elapsed wall time is recorded per dispatch.
+- Explicit digest-bound candidate forks revalidate the proposal and
+  exact native/8× preview bytes before applying into an isolated new
+  workspace at revision one, with source, baseline, palette, prompt,
+  reviewed grid and parent provenance. A repeated fork request ID
+  returns the same workspace; a new explicit fork can branch again.
+  Manual refinement still uses the chosen accepted revision and
+  separately consented one-shot adapter. Batch success and ratings
+  never cause automatic acceptance.
+- Private ZIP exports include the manifest, CSV report, grouped JSON
+  statistics, candidate grids, exact PNGs, condition baselines and
+  labeled common-4× SVG contact sheet. The export omits approval/session
+  data and original binary uploads. Framed reference inclusion is
+  explicit opt-in. Public-safe synthetic screenshots and a verified
+  ZIP are available in `experiments/lab-l2c/`; the source is the existing
+  original L2 synthetic portrait.
+- `python3 -m unittest discover -s tests`: all 34 tests passed. Six batch
+  tests cover a full 24-attempt mock run with exact native and enlarged
+  PNG comparisons, independent blank revision-zero starts, frozen
+  baseline seed identity, source state byte equality and no automatic
+  acceptance. Injected invalid output, timeout, provider failure and
+  cancellation; duplicate launch, concurrent manual start, tampered
+  baseline, altered/stale approval, expired session refresh, cap and
+  deadline, interrupted persisted dispatch, repeated resume and no
+  implicit retry. Verified ratings, unknown usage, digest-bound fork,
+  idempotent request/rebranch, and both source inclusion choices in ZIP.
+  `python3 scripts/m2_verify.py`, `python3 -m compileall -q pixerr scripts tests`,
+  and `node --check` for both browser scripts passed. M2 assets unchanged.
+- Credential-free startup preflight ran via the actual CLI, including
+  16 loopback mock jobs across the existing four model/effort pairs
+  and four strategies. Playwright Chromium used disposable isolated
+  Lab storage and port 8797, with desktop 1440×1000 and portrait
+  390×844. Ran the full 24-job starter from the browser, reloaded
+  results, filtered Guided (eight candidates), pinned and compared,
+  enabled blind ratings, saved/editable synthetic ratings and favourite,
+  revealed, exported, forked a reviewed candidate, and manually mock
+  refined/accepted it to revision two. Verified no page errors and
+  no horizontal document overflow at phone viewport. Prepared a
+  separate 24-job live plan with zero dispatches; checked that consent
+  enables launch and unchecking disables it. No live launch submitted.
+  Browser QA was Chromium viewport simulation; physical Teneichan
+  interaction is reserved for owner testing.
+- Published ZIP verification: 24 success records, 24 exact grids,
+  48 candidate PNGs, six groups of four trials, all usage unknown,
+  reference inclusion off and no approval material. All results are
+  mock simulation, including repeated images and test ratings. They
+  establish pipeline correctness, not artistic quality or live cost.
+  Zero live model inference allowance was used. The actual 24-job
+  live batch awaits explicit owner approval in Batch Lab.

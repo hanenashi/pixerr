@@ -129,12 +129,68 @@ physical-device browser interaction is left for the owner's test.
   Codex session identifiers are excluded. Review exports before sharing
   because instructions, notes and artwork can also be personal.
 
+## Batch Lab (L2C)
+
+Open **Batch Lab** from the header after unlocking the same private Lab.
+Manual Lab remains accessible from the header.
+
+1. Select a saved reference experiment. **24-job starter** loads its
+   12-colour source-derived palette plus the M2 retro palette, 32×32,
+   Freehand/Guided/Hybrid, Sol/medium, one direction and four repeats.
+   **12-job single palette** uses just the source-derived palette.
+   These buttons prepare editable proposals. A reference with fewer than
+   12 distinct source colours needs a custom plan or another reference.
+2. Edit the axes, named palette entries and locks, directions, repeats,
+   per-job timeout and total deadline. Add the saved experiment palette
+   for a targeted comparison. The displayed product must fit the server
+   ceiling (64 by default; CLI option `--batch-cap`).
+3. Choose Mock or Live, then **Preview frozen plan**. Inspect the framed
+   source, baselines, exact settings, shuffled dispatch order and digest.
+   Live uses the existing one-shot restricted artist adapter. The reference
+   and art directions are sent for each invocation. Guided/Hybrid also
+   send the exact condition baseline grid and its 8× preview. Returned usage
+   may be unavailable; the 45-second-per-job estimate is illustrative.
+4. For Live, explicitly check approval and press **Launch frozen batch**.
+   One consumed approval covers the exact plan, attempt count and limits.
+   Changing settings requires preparing a new plan. An expired approval
+   can be refreshed for the same frozen plan and current authenticated
+   session. No live request is sent during plan preparation.
+5. Results arrive sequentially, even if the browser closes. A batch shares
+   the global artist slot with manual jobs. Cancel requests termination
+   and ends the remaining queue. Invalid output and timeouts are recorded;
+   provider/auth/quota/safety failure halts. Interrupted or consumed
+   attempts are never automatically replayed. **Prepare remaining jobs**
+   produces a new frozen plan of only unstarted attempts; review and
+   approve it separately. Timeout termination includes process cleanup.
+6. Filter the gallery by strategy, palette, size, model/effort, direction
+   or repeat. Select candidates and pin one for comparison at a common
+   integer zoom, with each relevant baseline and the reference. Toggle
+   grid lines as desired. Blind ratings use a stable shuffled order and
+   hide condition labels until reveal. The browser still has authenticated
+   access to the plan; colours and styles can be recognizable.
+7. Rate recognizability, readable shapes, palette clusters and appeal
+   independently, or leave them unrated. Save/edit comments and favourites.
+   Group statistics show sample counts, failures, timing spread, reported
+   usage and rating summaries. Unknown usage stays unknown.
+8. Reveal a successful candidate and select **Fork & accept reviewed
+   candidate** to explicitly create a separate experiment at accepted
+   revision one, with the reviewed grid and parent provenance. Subsequent
+   refinement uses that exact accepted seed and needs its own live consent.
+   Batch completion never automatically accepts artwork.
+9. Download the private ZIP with manifest, reports, contact sheet,
+   validated grids, proposals, exact native/8× PNGs and ratings. Reference
+   inclusion is opt-in. Keep personal exports local.
+
+The [synthetic mock batch demonstration](../experiments/lab-l2c/README.md)
+shows the full starter batch and phone/desktop review.
+
 ## Storage and boundaries
 
 Default storage is `runs/lab/`, ignored by Git and mode 0700.
 Use `--storage PATH` to create a separate private Lab root. One server
 holds a process lock for that root. There is a 64-job limit per experiment
 and a 16 MiB state-record limit. Start a new experiment for more work.
+Batch records are stored separately under the private root in `.batches/`.
 All accepted grid and job history changes are atomically recorded under
 the server lock. A candidate is immutable for approval purposes: the
 server revalidates its revision, scoped constraints and proposal, checks

@@ -525,12 +525,14 @@ async function initialize() {
   $("mode-badge").textContent = "Mock mode";
   $("artist-mode").querySelector('option[value="live"]').disabled = !capabilities.live_enabled;
   $("capability").textContent = `${capabilities.cli} · CLI authentication ${capabilities.authenticated ? "available" : "unavailable"} · ${capabilities.live_enabled ? "live preflight passed" : "mock-only startup"}`;
+  $("batch-toggle").hidden = false;
   const previous = localStorage.getItem("pixerr-experiment");
   populateModels(); resetSetup();
   const list = await refreshList();
   if (previous && list.some(record => record.id === previous)) {
     applyExperiment(await api("/api/experiments/" + previous), true); await refreshList();
   }
+  await window.pixerrBatch?.restore();
 }
 async function action(callback) {
   if (pending) return;

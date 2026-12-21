@@ -129,9 +129,10 @@ Do not call tools. Return the structured response directly.
 
 
 class ArtistFailure(Exception):
-    def __init__(self, message, kind="provider"):
+    def __init__(self, message, kind="provider", metadata=None):
         super().__init__(message)
         self.kind = kind
+        self.metadata = metadata
 
 
 def terminate(process):
@@ -187,16 +188,17 @@ def execute(command, prompt, job, cancel, timeout=180, environment=None):
             if item_type in ("command_execution", "file_change", "mcp_tool_call", "web_search",
                              "collab_tool_call", "tool_call"):
                 tool_events += 1
+        metadata = {"elapsed_seconds": round(time.monotonic() - start, 2),
+                    "usage": usage, "tool_events": tool_events}
         if process.returncode != 0 or not completed or tool_events or not (job / "response.json").is_file():
-            raise ArtistFailure("Artist did not complete a safe structured response")
+            raise ArtistFailure("Artist did not complete a safe structured response", metadata=metadata)
         if (job / "response.json").stat().st_size > 128 * 1024:
-            raise ArtistFailure("Artist response too large", kind="invalid")
+            raise ArtistFailure("Artist response too large", kind="invalid", metadata=metadata)
         try:
             response = read_json(job / "response.json")
         except ValueError as exc:
-            raise ArtistFailure("Invalid artist response JSON", kind="invalid") from exc
-        return response, {"elapsed_seconds": round(time.monotonic() - start, 2),
-                          "usage": usage, "tool_events": tool_events}
+            raise ArtistFailure("Invalid artist response JSON", kind="invalid", metadata=metadata) from exc
+        return response, metadata
 
 
 def run_live(reference, state, direction, framing, model, effort, previous, cancel,

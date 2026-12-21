@@ -1,5 +1,8 @@
 """Synthetic batch acceptance and accounting regressions; no real inference."""
 import copy
+import io
+import json
+import zipfile
 from pathlib import Path
 import tempfile
 import threading
@@ -92,6 +95,50 @@ class BatchTests(unittest.TestCase):
             self.assertIsNotNone(attempt["started"])
         self.assert_source_unchanged()
         self.assertEqual(len(self.store.list()),1)
+
+    def test_results_rating_fork_and_export(self):
+        record=self.create(repeats=1)
+        self.launch(record)
+        saved=self.wait(record["id"])
+        attempt=saved["attempts"][0]
+        batch=self.store.batches
+        bid, aid=saved["id"], attempt["id"]
+        ratings={"recognizability":4,"shapes":None,"palette":3,"appeal":5}
+        batch.rate(bid,aid,{"ratings":ratings,"comments":"Synthetic","favourite":True},SESSION)
+        view=batch.get(bid,SESSION)
+        self.assertEqual(view["attempts"][0]["ratings"],ratings)
+        group=next(g for g in view["groups"] if g["ratings"]["appeal"]["known"])
+        self.assertEqual(group["ratings"]["shapes"]["unknown"],1)
+        self.assertEqual(group["usage_unknown"],1)
+        self.assertGreater(group["elapsed"]["median"],0)
+        with self.assertRaises(ValidationError):
+            batch.fork(bid,aid,{"digest":"incorrect"})
+        self.assertEqual(len(self.store.list()),1)
+        fork=batch.fork(bid,aid,{"digest":attempt["review_digest"]})
+        self.assertEqual(fork["revision"],1)
+        self.assertEqual(fork["parent"]["attempt_id"],aid)
+        self.assertEqual(self.store.load(fork["id"])["workspace"]["grid"],attempt["grid"])
+        self.assertEqual(batch.fork(bid,aid,{"digest":attempt["review_digest"]})["id"],fork["id"])
+        second=batch.fork(bid,aid,{"digest":attempt["review_digest"],"request_id":"a"*32})
+        self.assertNotEqual(second["id"],fork["id"])
+        self.assertEqual(self.store.load(second["id"])["workspace"]["grid"],attempt["grid"])
+        self.assert_source_unchanged()
+        for include in (False,True):
+            with zipfile.ZipFile(io.BytesIO(batch.export(bid,include))) as bundle:
+                self.assertEqual("source.png" in bundle.namelist(),include)
+                manifest=json.loads(bundle.read("manifest.json"))
+                self.assertNotIn("approval",manifest)
+                self.assertEqual(manifest["attempts"][0]["ratings"],ratings)
+                self.assertIn("contact-sheet.svg",bundle.namelist())
+                self.assertEqual(bundle.read(f"candidates/{aid}-1x.png"),batch.image(bid,"candidate",1,aid))
+
+    def test_deadline_does_not_dispatch_outside_budget(self):
+        record=self.create(repeats=1,deadline=1)
+        self.launch(record)
+        saved=self.wait(record["id"])
+        self.assertEqual(saved["status"],"deadline")
+        self.assertEqual(len(self.calls),0)
+        self.assertEqual(sum(a.get("started") is not None for a in saved["attempts"]),0)
 
     def test_consent_binding_tamper_and_cap(self):
         record=self.create(repeats=1)

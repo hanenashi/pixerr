@@ -6,12 +6,14 @@
   <title>PIXERR Lab</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <script src="/batch.js" defer></script>
+  <link rel="stylesheet" href="/batch.css">
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="pixel-logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><strong>PIXERR Lab</strong></div>
   <span id="mode-badge" class="badge">Private workspace</span>
-  <div class="top-end"><label for="experiment-list" class="sr-only">Saved experiments</label><select id="experiment-list" hidden><option value="">Saved experiments</option></select><button id="new-experiment" hidden>New experiment</button><button id="logout" hidden>Lock</button></div>
+  <div class="top-end"><label for="experiment-list" class="sr-only">Saved experiments</label><select id="experiment-list" hidden><option value="">Saved experiments</option></select><button id="new-experiment" hidden>New experiment</button><button id="batch-toggle" hidden>Batch Lab</button><button id="logout" hidden>Lock</button></div>
 </header>
 <main>
   <section id="login-panel" class="panel login-panel">
@@ -94,6 +96,59 @@
     </div>
     <p id="error" class="error" role="alert"></p>
   </div>
+  <section id="batch-lab" hidden>
+    <div class="section-title"><h1>Batch Lab</h1><button id="batch-new">New batch</button></div>
+    <label>Saved batch<select id="batch-list"><option value="">Choose batch</option></select></label>
+    <p id="batch-error" class="error" role="alert"></p>
+    <section class="panel batch-builder" id="batch-builder">
+      <h2>Prepare a frozen plan</h2>
+      <label>Name<input id="batch-name" value="Starter comparison" maxlength="80"></label>
+      <label>Reference experiment<select id="batch-source"><option value="">Select saved reference</option></select></label>
+      <button id="batch-suggest">Load source palette</button><p id="batch-source-note" class="muted"></p>
+      <div class="batch-actions"><button id="batch-starter">24-job starter</button><button id="batch-single">12-job single palette</button><button id="batch-retro">Add M2 palette</button><button id="batch-saved-palette">Add saved palette</button></div>
+      <div id="batch-palettes"></div>
+      <div class="batch-axes">
+        <fieldset><legend>Targets</legend><div id="batch-sizes"></div></fieldset>
+        <fieldset><legend>Strategies</legend><div id="batch-strategies"></div></fieldset>
+        <fieldset><legend>Model / effort</legend><div id="batch-models"></div></fieldset>
+      </div>
+      <label>Art directions (one per line)<textarea id="batch-prompts" rows="3"></textarea></label>
+      <div class="batch-axes"><label>Mode<select id="batch-mode"><option value="mock">Mock</option><option value="live">Live</option></select></label>
+      <label>Repeats<input id="batch-repeats" type="number" min="1" max="64" value="4"></label>
+      <label>Per job, seconds<input id="batch-timeout" type="number" min="1" max="180" value="180"></label>
+      <label>Deadline, seconds<input id="batch-deadline" type="number" min="1" value="4320"></label></div>
+      <p id="batch-count" role="status"></p><button id="batch-freeze" class="primary">Preview frozen plan</button>
+    </section>
+    <section class="panel" id="batch-plan" hidden>
+      <div class="section-title"><h2 id="batch-plan-name"></h2><span class="badge" id="batch-status"></span></div>
+      <p id="batch-progress" role="status"></p><p id="batch-limits"></p><p id="batch-plan-source" class="muted"></p>
+      <div id="batch-plan-palettes"></div>
+      <details><summary>Frozen execution order and directions</summary><div id="batch-order"></div><p id="batch-digest" class="batch-digest"></p></details>
+      <div id="batch-approval"><label class="checkbox"><input id="batch-consent" type="checkbox"> Approve this exact live plan and its attempt limit.</label>
+      <button id="batch-launch" class="primary">Launch frozen batch</button><button id="batch-renew">Refresh approval</button></div>
+      <div class="batch-actions"><button id="batch-cancel">Cancel batch</button><button id="batch-resume">Prepare remaining jobs</button></div>
+    </section>
+    <section class="panel" id="batch-results" hidden>
+      <div class="section-title"><div><h2>Results laboratory</h2><span id="batch-result-mode" class="badge"></span></div><label class="checkbox"><input id="batch-blind" type="checkbox"> Blind ratings</label></div>
+      <div id="batch-filters" class="batch-axes"></div>
+      <div class="batch-actions"><label>Zoom<select id="batch-zoom"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label><label class="checkbox"><input id="batch-grid" type="checkbox"> Grid</label></div>
+      <div id="batch-gallery" class="batch-gallery"></div>
+      <section id="batch-review" hidden>
+        <h2 id="batch-review-title"></h2><p id="batch-review-info"></p>
+        <button id="batch-pin" hidden>Pin for comparison</button><div id="batch-compare" class="batch-compare"></div>
+        <div id="batch-rating" hidden>
+          <div id="batch-rating-fields" class="batch-axes"></div>
+          <label class="checkbox"><input id="batch-favourite" type="checkbox"> Favourite</label>
+          <label>Comments<textarea id="batch-comments" rows="2" maxlength="2000"></textarea></label>
+          <div class="batch-actions"><button id="batch-save-rating">Save rating</button><button id="batch-fork" class="primary">Fork &amp; accept reviewed candidate</button></div>
+          <p id="batch-review-digest" class="batch-digest"></p>
+        </div>
+      </section>
+      <details id="batch-stats"><summary>Condition statistics</summary><p class="muted">Exploratory samples. Missing usage is unknown.</p><div id="batch-stats-table"></div></details>
+      <label class="checkbox"><input id="batch-export-source" type="checkbox"> Include framed reference (may be private)</label>
+      <a id="batch-export" class="button" download>Download batch ZIP</a>
+    </section>
+  </section>
 </main>
 </body>
 </html>

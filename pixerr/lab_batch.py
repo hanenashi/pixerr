@@ -16,6 +16,8 @@ from .lab_core import area_samples, digest, grid_metrics, make_patch, model_grid
 from .lab_setup import setup_workspace
 from .render import png
 
+from .lab_batch_results import BatchResults, groups
+
 CAP = 64
 APPROVAL_SECONDS = 1800
 RECORD_LIMIT = 16 * 1024 * 1024
@@ -50,7 +52,7 @@ def attempt_counts(record):
             "unstarted": len(attempts) - started, "unknown": unknown, **counts}
 
 
-class BatchLab:
+class BatchLab(BatchResults):
     def __init__(self, store, cap=CAP):
         require(integer(cap, 1, CAP), "Invalid batch safety ceiling")
         self.store = store
@@ -113,6 +115,7 @@ class BatchLab:
                     approval["expires"] > time.time() and approval["session"] == digest(session.encode()))
         public["approval_nonce"] = approval["nonce"] if eligible else None
         public["counts"] = attempt_counts(record)
+        public["groups"] = groups(record)
         public["active"] = record["status"] == "running"
         return public
 
@@ -395,11 +398,12 @@ class BatchLab:
                     record = self.load(batch_id)
                     current = record["attempts"][index]
                     outcome.setdefault("metadata", {"usage":None})
-                    outcome["metadata"].setdefault("elapsed_seconds", round(time.monotonic()-began, 3))
+                    elapsed = round(time.monotonic()-began, 3)
+                    outcome["metadata"].setdefault("elapsed_seconds", elapsed)
                     if cancel.is_set():
                         outcome = {"status":"cancelled", "error":"Cancelled",
                                    "metadata":outcome["metadata"]}
-                    current.update(outcome, finished=time.time())
+                    current.update(outcome, finished=time.time(), elapsed_seconds=elapsed)
                     self.save(record)
                     if halt and not cancel.is_set():
                         self.finish(record, "halted", "Stopped after provider or safety failure")
@@ -454,6 +458,7 @@ class BatchLab:
                     "metadata":metadata}, False
         except ArtistFailure as exc:
             kind = exc.kind
+            metadata = exc.metadata or metadata
             return {"status":"failed","failure_kind":kind,"error":{
                         "invalid":"Invalid artist response","timeout":"Artist timed out",
                         "cancelled":"Cancelled","provider":"Artist provider or safety failure"}.get(kind,"Artist failed"),

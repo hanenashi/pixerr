@@ -1,7 +1,7 @@
 # PIXERR Lab — next-pass roadmap (L2C and L3)
 
 Updated: 2026-12-21
-Status: L1 and L2A/L2B implemented and exercised by the owner; L2C batch experimentation is the next approved development milestone. L3 remains a proposal.
+Status: L1 and L2A/L2B implemented and exercised by the owner. L2C is implemented and verified with the full 24-job mock plan. Live batch evaluation awaits owner approval. L3 remains a proposal.
 Keep the Lab an experimental instrument rather than starting Android or
 a persistent AI service.
 
@@ -161,7 +161,7 @@ exports reproduce input. Verify current tests, compileall, M2 verifier,
 and new regressions. Deterministic mock output need not claim actual
 artistic quality, but should exercise seed handling.
 
-## 4. L2C — Batch Lab: repeatable experiments and comparison (next)
+## 4. L2C — Batch Lab: repeatable experiments and comparison (implemented)
 
 ### Motivation and scope
 
@@ -380,8 +380,8 @@ persistent artist session (M3) and Android (M4).
 
 ## 6. Scope, integration and stopping point
 
-L2A and L2B are complete. The next task is L2C (bounded batch runner,
-then comparative results and explicit candidate branching). L3
+L2A, L2B and L2C are complete. L2C includes the bounded batch runner,
+comparative results and explicit candidate branching. L3
 preprocessing research remains a proposal until real batch findings are
 available. Preserve the manual one-shot workflow and its consent.
 
