@@ -624,3 +624,16 @@ as subsets rather than added to totals.
   establish pipeline correctness, not artistic quality or live cost.
   Zero live model inference allowance was used. The actual 24-job
   live batch awaits explicit owner approval in Batch Lab.
+- Owner handoff complete. Confirmed zero active private manual jobs
+  before the normal graceful managed Lab restart. All six existing
+  private experiment state records and the existing access token were
+  byte-identical across restart; no private references or personal
+  screenshots were viewed, copied or published. The managed Lab returned
+  HTTP 200 with Batch Lab present, listening only on 127.0.0.1:8796.
+  Live mock preflight passed and the Teneichan private tunnel helper
+  reported ready. Stopped the disposable QA server. The restart renews
+  the browser session; unlock using the existing token through Beechan
+  App if prompted. Owner can select a saved reference, prepare the
+  24-job starter, choose Live, review and approve the frozen plan.
+  Stop here for physical phone testing and owner-controlled live batch
+  evaluation. L3, persistent artist integration and Android remain deferred.
