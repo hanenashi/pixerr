@@ -1,7 +1,7 @@
 # PIXERR — brainstorm and battle plan
 
 Updated: 2026-12-21 (JST)
-Status: M0–M2 implemented; Lab L1 and L2A/L2B implemented, owner testing pending.
+Status: M0–M2 and Lab L1/L2A/L2B implemented; owner testing underway. L2C batch experimentation is the next approved development milestone.
 
 ## 1. Why PIXERR exists
 
@@ -269,10 +269,27 @@ Preserve shared framing, palette integrity, per-job consent and exact
 approval. Test the new controls with mock/synthetic inputs before
 owner-authorized live jobs.
 
-The next Lab research pass (L3) compares smarter deterministic starting
-grids (edge-aware simplification, perceptual colour matching and
+### M2.7 — PIXERR Lab L2C, bounded batch experimentation (next)
+
+See [L2C roadmap and current handoff](docs/lab-roadmap.md#4-l2c--batch-lab-repeatable-experiments-and-comparison-next).
+The owner wants to keep the manual playground and add explicit approval
+of larger unattended comparisons. Freeze a matrix of strategies, palettes,
+targets, model/effort pairs, prompts and independent repeats; preview the
+exact count and time bounds. A starter plan has 24 independent jobs
+(3 strategies × 2 palettes × 4 repeats, 32×32 and the same model/prompt).
+One digest-bound approval covers that finite plan only. Run sequentially,
+persist progress and failures, allow cancellation, enforce the attempt
+cap, no hidden retries, automatic resume or acceptance. Provide an
+equal-scale results gallery, blind human ratings, filtering/grouped
+statistics, private exports and explicit candidate forks for individually
+authorized refinement. Keep the existing manual route, strict pixel
+contract and private data protection. Develop with mock tests only; the
+owner approves each actual live batch from the finished UI.
+
+The subsequent Lab research pass (L3) compares smarter deterministic
+starting grids (edge-aware simplification, perceptual colour matching and
 preprocessing controls) against the preserved original baseline.
-L3 is a proposal for later visual evaluation, not included in L2.
+L3 remains a proposal to revisit after L2C visual evidence.
 
 ### M3 — Controlled persistent session (proposal, not yet approved)
 
@@ -304,7 +321,8 @@ Do not dilute the initial discovery question with feature checklists.
 M0–M2 are implemented; one reference demonstrates technical feasibility,
 not generalized quality or artistic superiority. M2.5 (PIXERR Lab) now provides the mock/fixture workflow, explicit per-run
 inference consent and reviewed acceptance. See [Lab usage](docs/lab-usage.md).
-L2A/L2B are implemented and ready for the next owner testing round; L3 remains a research proposal.
+L2A/L2B are implemented and owner testing is underway. L2C is next;
+L3 remains a research proposal.
 M3, Android development and autonomous iterations are still separate.
 
 Development and runtime artist budgets are distinct. Use Tokebako for
