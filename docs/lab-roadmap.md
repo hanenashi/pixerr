@@ -1,7 +1,7 @@
-# PIXERR Lab — next-pass roadmap (L2C and L3)
+# PIXERR Lab — next-pass roadmap (L2D and later)
 
 Updated: 2026-12-21
-Status: L1 and L2A/L2B implemented and exercised by the owner. L2C is implemented and verified with the full 24-job mock plan. Live batch evaluation awaits owner approval. L3 remains a proposal.
+Status: L1–L2C implemented; owner has completed and shared a real 24-job batch privately. L2D usability and complete review exports is the next approved development milestone. L2E rectangular canvases and L3 artist/preprocessing research remain proposals.
 Keep the Lab an experimental instrument rather than starting Android or
 a persistent AI service.
 
@@ -326,7 +326,258 @@ the grid and better deterministic preprocessing are promising follow-ons;
 do not introduce them as confounding changes in this milestone. The Lab
 should let the evidence guide those decisions.
 
-## 5. L3 — Better starting grid / preprocessing research (proposal only)
+## 5. L2D — Usability-first Lab and complete review exports (next)
+
+### Findings and scope
+
+L2C has been exercised by the owner with a live 24-attempt, 32×32
+portrait batch across Freehand, Guided, Hybrid, two palettes and four
+repeats. The privately shared export was independently inspected:
+all 24 attempts succeeded, all 24 grids were different, exact native
+PNG/grid/8× nearest-neighbour agreement passed for all 24, and the
+recorded batch wall time was about 9m20s. All eight Freehand outputs
+changed the baseline transparency mask; all sixteen Guided/Hybrid
+outputs retained it exactly in this particular framing condition. The
+owner particularly liked the character, silhouette separation and
+recognizability of Freehand results. These are observations of one batch,
+not proof of superiority or evidence to change default models/strategies.
+No private reference, screenshot, image, archive, ID or raw prompt is
+published here. The owner will gather more examples before choosing an
+artist research direction.
+
+Two practical findings: native-size viewing makes low-resolution art
+cohere; current 1× view leaves too much empty checkerboard on a phone.
+The full exported ZIP is very useful for external review, but the CSV
+uses the header `palette` twice (condition name and palette rating),
+and the single SVG contact sheet is less convenient to inspect than a
+compact raster contact sheet. Usability and transport of **complete
+experimental evidence** now take priority over changing art algorithms.
+
+### L2D1 — Easy paths through existing capabilities
+
+Keep the same private Lab server, indexed engine, artist adapter,
+experiments, batch runner and review semantics. The UI should make
+ordinary tasks easy and advanced controls discoverable, not remove them.
+
+- Provide three clear destinations or equivalent lightweight modes:
+  **Create**, **Refine** and **Lab** (batch research). Reuse existing
+  screens/actions rather than building three disconnected systems.
+  Preserve old saved sessions/experiments, links, history, candidates,
+  exact frozen batch plans and in-progress/completed runs. Show where
+  the selected artwork came from and how to continue it. No auto-run
+  or auto-accept on navigation, import, preset change, reload or fork.
+- Quick Create: choose/import reference, choose an artwork profile and
+  supported resolution, optionally enter art direction; show a small
+  reference/baseline preview and suggested settings. When the source
+  is already saved, offer reuse without reupload. Collapse the detailed
+  palette editor, framing, strategy, model/effort and other tuning into
+  clearly labeled advanced settings. Preserve existing editable palette
+  locks, eyedropper, regeneration, mock path and explicit one-shot
+  consent. Allow custom setup, reset to profile, and duplicate/fork
+  existing settings without silently overwriting any accepted artwork.
+- Start with a few simple, named, versioned profile presets using
+  only existing parameters: character portrait, faithful portrait,
+  sprite/icon, retro illustration, landscape/scene and Custom (narrow
+  this list if needed for readability). Each gives a suggested existing
+  square resolution, valid colour budget/palette source, explicit
+  strategy, existing framing option and short editable art direction.
+  Explain the artistic intention rather than claiming a profile is
+  proven optimal. If an "Auto" option is offered, it must resolve
+  transparently to actual deterministic settings before preview and
+  consent, never silently issue an AI decision job. No new artistic
+  palette algorithm, identity guarantee, auto background removal or
+  unsupported crop/aspect ratio implied by profile names.
+- Surface a compact resolved-settings summary (actual canvas size,
+  exact palette name/count, strategy, model/effort, art direction and
+  framing), with expandable full details. The owner can always see
+  the precise inputs before authorizing, and advanced edits are
+  reflected immediately. Profile ID/version and overrides are useful
+  provenance, not a substitute for the exact resolved settings.
+  Prefer the last explicitly saved user preference or a documented
+  neutral preset; never change defaults of a saved experiment or
+  frozen batch. Keep mock as safe initial mode and make Live an explicit
+  choice. Changes to any inference-affecting setting clear consent;
+  generation/refinement still require their own authorization.
+- Refine: pick a reviewed accepted version or a candidate, then show
+  its native preview, original/reference and instructions; prioritize
+  the next requested change instead of displaying unrelated setup
+  controls. Use the existing digest-bound candidate fork/accept path
+  before refinement from a batch or old/unaccepted proposal, showing
+  parent provenance and avoiding stale or unrelated revision edits.
+  Preserve selection/locks, reject and review; do not add manual
+  drawing infrastructure or iterative automatic artist loops here.
+- Lab: question-driven presets on top of the existing full matrix.
+  "Compare strategies", "Compare palettes", "Compare models/efforts",
+  "Compare resolutions", "Compare art directions", "Full starter
+  comparison" (current 24-job preset), and "Custom". Each varies only
+  the chosen explicit axis by default, holds remaining settings fixed,
+  suggests an editable repeat count (e.g. four) and shows exact
+  resulting job count and estimated duration/limits before approval.
+  Do not invent alternative models, palette entries or directions:
+  choose actual available pairs or owner-provided named values.
+  The full matrix remains reachable; a preset with insufficient valid
+  source colours or a missing alternative explains what to change.
+  Choosing or adjusting a question never launches a batch.
+- Use compact cards/accordions and phone-first layout. Avoid repeating
+  labels, giant unused panels, long scrolls between a setting and its
+  preview/action. Keep progress/cancel, failures, plan preview and
+  one-use consent visible when relevant. Keep browser refresh,
+  interruption/accounting and explicit resume behavior unchanged.
+
+### L2D2 — View actual pixel artwork at the right size
+
+- In both manual and batch views, offer compact native 1×/2× viewing
+  alongside a deliberate inspection mode (existing integer zooms, grid
+  toggle, pan where necessary). Specify that 1× means one CSS layout
+  pixel per native pixel; physical device pixel ratio may vary. Avoid
+  stretching a tiny image into a huge checkerboard tile, fractional
+  scaling by fit-to-width, CSS interpolation or aspect ratio distortion.
+  At common display zoom different native resolutions retain their
+  actual size difference. An explicitly labelled fit comparison can be
+  separate if implemented without ambiguous claims of common scale.
+- Default to a dense 2× gallery or similarly compact useful size on a
+  phone; tap to inspect/pin, and return to the same gallery/filter/
+  scroll position. Allow switching light, dark and checkerboard
+  backdrop without changing exported art; optionally solid background.
+  Ref, baseline and candidates have clear roles and labels, and
+  comparable artists are displayed at a common integer zoom. Avoid
+  unnecessary margins; no native-size reference needs to be stretched
+  to the full original dimensions in gallery view.
+- Preserve filters, blind ordering, ratings, favourites, failed/
+  interrupted states, compare/reference/baseline, fork and history
+  actions. Stable human-readable candidate numbers (e.g. #19 from the
+  actual batch order) must match across gallery, report, contact sheet,
+  comparison and manifest, even when sorting/filtering. Do not expose
+  condition labels accidentally during blind review; explicitly reveal
+  on request. No automatic ranking by supposed artwork quality.
+
+### L2D3 — One complete, private, analysis-ready ZIP
+
+The owner's review workflow is to send a downloaded ZIP to ChatGPT by
+hand. Build a clearly discoverable **Export for review (ZIP)** action
+(with copy/label that may mention ChatGPT), for both batch and manual
+experiments. No direct ChatGPT API, remote upload, automation, credentials
+or publication. Make the exported package easier to inspect without
+sacrificing any data needed to reproduce validation, understand the
+actual experimental conditions, or independently compare results.
+
+- Keep a single comprehensive local download with all existing evidence.
+  If adding a compact preview-only export later, make it an explicitly
+  separate option, never the default replacement for full export.
+  Export an atomic consistent snapshot, including partial/in-progress/
+  cancelled batches where already supported; mark snapshot time, live/
+  mock, completion/counts and unknown outcomes. Filters, favourites and
+  blind view must not silently exclude unfavoured/failed candidates or
+  hide settings from a full export; disclose that review export reveals
+  condition labels. Preserve stable plan/attempt IDs and parent relations.
+- Include a human-readable `README.md` or `summary.md` giving what
+  question was tested, actual resolved axes, repeated conditions/settings,
+  sample counts (planned/dispatched/success/invalid/failed/aborted/
+  remaining), elapsed wall time, available usage totals with unknown
+  counts, group summaries and precise file map. Keep the full versioned
+  machine-readable manifest, grouped JSON, per-attempt status, seed
+  provenance, actual prompt/strategy/instructions (not merely preset
+  label), exact reference/baseline/input digests, model/effort, exact
+  palette RGBA and locks, frame and native dimensions, requested scope,
+  approval-independent review digest, grid, proposal, parent/revision/
+  branch history where applicable, validation/errors, time, reported
+  token/cache/reasoning data, and saved evaluations/comments.
+  Keep existing native PNG and exact integer 8× preview for every
+  successful candidate and per-condition baseline. Failures retain
+  metadata but no invented artwork. Unknown usage remains null/blank,
+  not zero; distinguish counts known vs total and cache/reasoning as
+  provider-reported subfields, not additive invented cost. Exact
+  reproducing of live outputs is not promised.
+- Fix duplicate `palette` CSV columns (use e.g. `palette_name` and
+  `rating_palette`, with all header names unique). Version/document
+  the schema. Helpful flat report columns: stable display number/
+  attempt_id, condition ID/name, width, height, palette ID/name and
+  opaque colour count, strategy, model, effort, prompt ID, repeat,
+  dispatch/status/failure kind, elapsed seconds, separate numeric
+  usage fields nullable for unknown values, four rating fields,
+  favourite, comments, artifact/manifest references. Preserve any
+  useful historical fields in the new schema or documented mapping;
+  CSV and manifest must agree exactly. Handle multiline/quoted values
+  with real CSV escaping and neutralize spreadsheet formula execution
+  for untrusted free text in CSV exports; preserve unmodified values
+  in JSON for independent analysis.
+- Include **compact raster PNG contact sheet(s)** in addition to the
+  existing SVG if practical, not just a large HTML page requiring a
+  browser. Show same integer-scale, unsmoothed art on a neutral solid
+  or checkerboard background, with consistent legible display numbers
+  and condition labels. Group in a predictable matrix (strategy ×
+  palette, repeats aligned, or analogous selected question) and provide
+  a compact overview plus paginated sheets for large/complex batches
+  instead of unreadable giant image strips. Include relevant baseline(s)
+  as controls; original/framed reference only if opted in. Keep index/
+  manifest mapping so a reviewer can identify any candidate by #number
+  or ID. Existing SVG remains available; PNG contact sheet is a review
+  artifact, not canonical art. Tests decode exact preview block pixels
+  and confirm contact-sheet labels/ordering against the manifest.
+  Prefer already available safe local rendering or simple bounded
+  deterministic generation; don't install system packages unapproved.
+- Framed reference inclusion stays **explicit and off by default**.
+  The export action offers a clear "Include framed reference for
+  likeness review (may be private)" toggle and explains that omitting
+  it limits likeness evaluation. If included, provide the same
+  metadata-stripped normalized frame received by the artist; do not
+  include original binary source, EXIF or unrelated files. If excluded,
+  no reference thumbnail/pixel data anywhere in ZIP/contact sheets/
+  SVG/README/embedded inputs. Preserve source digests. Even prompts,
+  comments, art and filenames can contain private information; a
+  short reminder to review before sharing is appropriate. Exclude
+  API tokens, access secrets, approval nonce, cookie/session IDs,
+  home paths and raw CLI transcripts. No automatic sharing.
+- Provide a small format version and a documented file map, stable
+  ordering, portable ZIP paths, artifact hashes for integrity and
+  explicit limits. Preserve old stored results untouched; read/export
+  legacy L1–L2C records without inventing missing values. Make one
+  full ZIP for a real 24-attempt batch easily usable by a reviewer
+  with ordinary image/JSON/CSV tools, not needing access to Beechan.
+
+### Acceptance and stopping point
+
+Use disposable QA storage/port, public-safe synthetic fixtures and mock
+artist jobs only. Verify quick Create and Refine on phone layout
+(390px and smaller practical viewport) and desktop, tap in/out of compact
+gallery with no whitespace/overflow regressions or blurred pixels,
+question presets vs custom plan, actual resolved settings and honest job
+count, profile editing/consent invalidation and no new provider dispatch
+on UI navigation. Verify unchanged prior experiments and existing
+batch/fork/approval/stop/restart semantics, current regression suite,
+M2 verifier, compileall and both JS syntax checks. Exercise a complete
+24-job mock comparison and an existing-style manual/refined experiment;
+also partial/failing/interrupted and legacy fixture exports. Unzip in
+a separate offline review test, inspect every artifact/manifest/report
+mapping, count/header uniqueness, valid CSV parsing, exact dimensions/
+pixels/preview/seed hashes, rating/favourite/notes round-trip, unknown
+usage, PNG/SVG sheet correspondence and no reference leakage when off.
+Publish only new synthetic QA screenshots, sample review ZIP and
+documented verification. No live calls as part of development without
+separate explicit owner approval; no changes to original artist
+instructions outside the chosen, visible profile settings.
+
+Document UX workflow and export schema in docs/lab-usage.md; update
+development.md with actual tests and known limitations. Coordinate
+normal private Lab handoff after ensuring no active jobs. Continue
+owner-driven live batch experiments on the resulting app; stop before
+new palette, seed, or compositional algorithms.
+
+## 6. L2E — Rectangular canvases and framing (proposal only)
+
+The owner wants to preserve tall/wide subjects instead of forcing every
+composition into a square. Later, introduce independently bounded
+width/height (e.g. 32×48, 48×32, 32×64, 64×32) and source-aware framing.
+Review the whole indexed engine, normalized reference, prompt row/column
+contract, seed/baseline, selection, export, batch matrix, review and
+legacy square state; test both orientations and native/preview
+dimensions. Keep total cell limits explicit. Do not implement in L2D.
+Larger stitched art is a separate research idea: global composition
+and palette, overlapping coordinate-aligned tiles with surrounding
+context, protected interiors and explicit seam review, never blind
+independent tile concatenation. No tiling work authorized now.
+
+## 7. L3 — Better starting grid / preprocessing research (proposal only)
 
 Do not conflate a source palette with the difficult problem of semantic
 shape simplification. We need to measure whether a smart underdrawing
@@ -378,12 +629,13 @@ multi-resolution planning (coarse silhouette then details), compact
 delta outputs for targeted refinement, optional masks/semantic hints,
 persistent artist session (M3) and Android (M4).
 
-## 6. Scope, integration and stopping point
+## 8. Scope, integration and stopping point
 
-L2A, L2B and L2C are complete. L2C includes the bounded batch runner,
-comparative results and explicit candidate branching. L3
-preprocessing research remains a proposal until real batch findings are
-available. Preserve the manual one-shot workflow and its consent.
+L2A, L2B and L2C are complete. L2D is next: simplify existing controls,
+compact native viewing, and preserve complete, review-friendly exports.
+L2E rectangles/framing and L3 artist/preprocessing research are deferred
+until further evidence and owner approval. Preserve the manual one-shot
+workflow and its consent.
 
 No M3, Android, generic editing engine, new public listener, auto
 publication, broad tool permissions, unbounded model activity or
@@ -398,28 +650,30 @@ Write dated implementation log, test evidence, relevant public-safe
 screenshots, instructions and limitations, commit/push as authorized.
 Hand over for owner phone testing and explicit live batch approval.
 
-## 7. Copyable CLI handoff (L2C)
+## 9. Copyable CLI handoff (L2D)
 
-> Read AGENTS.md, brainstorm.md, development.md, docs/pixerr-lab.md
-> and docs/lab-roadmap.md after safely updating main. Implement L2C only:
-> first the bounded Batch Lab plan/consent/sequential runner, then the
-> comparative results laboratory with blind ratings, export and explicit
-> candidate forks for separately authorized refinement. Keep manual
-> one-shot experimentation working unchanged. Support matrix selection
-> (strategy, fixed palette, target, model/effort, prompt, repeats), with
-> a 24-job starter preset (3 strategies × 2 explicit palettes × 4 repeats,
-> 32×32, same model/effort/prompt). Freeze the input plan; one explicit
-> owner approval authorizes exactly its counted attempts and finite
-> deadlines. Reuse restricted artist adapter, strict pixel validation,
-> immutable seed/candidate metadata and digest-bound human review.
-> Run sequentially, persist progress and accounting before dispatch,
-> allow cancellation, never silently retry/resume/add jobs or auto-accept.
-> Keep independent comparison starts, preserve every outcome, show a
-> mobile-friendly gallery and matching integer-zoom comparisons, grouped
-> statistics and private export. Follow L2C acceptance criteria using
-> synthetic fixtures and disposable QA, including a complete 24-job mock
-> suite, interruption, replay, concurrency and consent tests. Use verified
-> Tokebako workflow; no live model use during development unless I approve
-> a specific frozen batch. Preserve existing experiments and privacy.
-> Record evidence and limitations, commit/push public-safe changes and
-> coordinate normal local Lab handoff; stop before L3/M3/Android.
+> Update safely from main, read AGENTS.md, brainstorm.md, development.md,
+> docs/lab-usage.md and docs/lab-roadmap.md. Implement L2D only:
+> make the existing Lab straightforward on the phone with Create,
+> Refine and Lab paths, a few versioned editable artwork profiles using
+> existing parameters, collapsed advanced controls, exact resolved
+> settings, question-driven batch presets plus full custom matrix,
+> and compact genuine 1×/2× gallery viewing with tap-to-inspect.
+> Keep all existing capabilities, saved experiments, frozen batches,
+> strict validation, provenance, exact human review and live consent.
+> Improve the existing ZIP into a complete analysis-ready export for
+> manual ChatGPT review: concise README/summary, full manifest and
+> evidence, uniquely named CSV fields (fix the duplicate palette name),
+> stable candidate numbers, readable grouped PNG contact sheets,
+> unchanged native and enlarged PNGs, baseline, grids, settings,
+> usage, status, ratings and notes. Reference remains opt-in and
+> no direct upload/publication. Test the full export independently
+> offline against mock runs and legacy records, including failure/
+> partial outcomes, stable mapping and privacy; exercise mobile and
+> desktop flows, all old regressions, and no unintended model calls.
+> Use verified Tokebako workflow, disposable QA and synthetic data.
+> No live inference in development without specific authorization.
+> Document, commit/push public-safe work and coordinate the normal
+> private Lab handoff. Stop before L2E rectangles, L3 art algorithms,
+> tiling, manual drawing, M3 or Android; the owner will continue
+> collecting real batches to guide artist research.
