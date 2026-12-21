@@ -787,3 +787,10 @@ as subsets rather than added to totals.
   and reopening the Lab after deletion. Published synthetic manager
   screenshots. No private deletion and no live inference occurred
   during development.
+- Normal private handoff completed after confirming zero active jobs.
+  All 16 existing manual experiment records, two batch records and
+  the access token remained byte-identical across graceful restart.
+  The Lab is available on loopback 8796 with Manage present and
+  live-enabled mock preflight passed. Teneichan's private tunnel
+  reported ready. Stopped the disposable QA listener. No owner records
+  were deleted; owner controls deletion in the manager.
