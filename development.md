@@ -637,3 +637,27 @@ as subsets rather than added to totals.
   24-job starter, choose Live, review and approve the frozen plan.
   Stop here for physical phone testing and owner-controlled live batch
   evaluation. L3, persistent artist integration and Android remain deferred.
+
+## 2026-12-21 — L2D planning after owner live batch review
+
+- Owner shared a real 24-attempt export privately for analysis. All 24
+  succeeded in about 9m20s, all grids were distinct, and independent
+  inspection decoded all native PNGs and confirmed exact indexed-grid/
+  palette agreement and exact 8× block replication. In this batch only,
+  all Guided/Hybrid candidates retained the same baseline transparency
+  mask while Freehand candidates changed it. Owner liked Freehand
+  silhouette separation and character; further subject comparisons
+  remain necessary. No private archive contents, image, IDs or prompt
+  data were committed.
+- Owner noted that tiny pixel art is best viewed at native sizes, that
+  settings are becoming overwhelming, and that tall/wide references
+  deserve non-square canvases later. Agreed to prioritize L2D: easy
+  Create/Refine/Lab paths, editable profile and experiment-question
+  presets, compact integer-zoom gallery, full analysis-ready review ZIP
+  preserving raw evidence alongside readable summaries/contact sheets.
+  Found duplicate CSV `palette` headers; specified unambiguous distinct
+  names and regression tests. Keep reference opt-in, all experiments
+  private, and no direct upload or new automatic inference.
+- Updated roadmap and battle plan; L2E rectangular canvases and L3
+  research remain separately deferred. Planning only; no app code,
+  tests, model calls or running private Lab changed in this step.
