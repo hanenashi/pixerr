@@ -742,3 +742,15 @@ as subsets rather than added to totals.
   Actual CLI startup preflight performed only credential-free loopback
   mock calls. Zero live inference allowance used. Screenshots and both
   verified synthetic review ZIPs in `experiments/lab-l2d/`.
+- Owner handoff complete after the successful tests and push. Counted
+  15 existing private manual experiment records and two private batch
+  records, with zero active jobs. Used the normal managed Lab graceful
+  stop/start. All 17 record files and the existing access token were
+  byte-identical across restart; no private reference or screenshot was
+  viewed, copied or published. The Lab returned HTTP 200 on loopback
+  8796 with the profile UI present, and the live-enabled credential-free
+  preflight passed. Teneichan's private tunnel helper reported ready.
+  Stopped the disposable QA listener. Unlock the refreshed browser with
+  the existing token in Beechan App if prompted. Physical phone testing
+  and further live experiments remain owner-driven. Stop before L2E,
+  L3, rectangular/tiling work, new artistic algorithms, M3 or Android.
