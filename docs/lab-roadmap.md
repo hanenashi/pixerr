@@ -1,11 +1,11 @@
-# PIXERR Lab — next-pass roadmap (L2 and L3)
+# PIXERR Lab — next-pass roadmap (L2C and L3)
 
 Updated: 2026-12-21
-Status: L1 and L2A/L2B implemented; owner testing pending. L3 remains a proposal.
+Status: L1 and L2A/L2B implemented and exercised by the owner; L2C batch experimentation is the next approved development milestone. L3 remains a proposal.
 Keep the Lab an experimental instrument rather than starting Android or
 a persistent AI service.
 
-## 1. What we learned from first owner testing
+## 1. What we learned from first owner testing (historical, before L2A/L2B)
 
 - The browser workbench is useful on a real phone. The owner used an
   original portrait with a 64×64 target and Sol/medium, with intentionally
@@ -25,7 +25,7 @@ a persistent AI service.
   Do not inspect, copy or publish them automatically. Use newly created
   original synthetic images or explicitly approved references for tests.
 
-## 2. L2A — Automatic, live, source-derived palette (first priority)
+## 2. L2A — Automatic, live, source-derived palette (implemented)
 
 ### Product behavior
 
@@ -97,7 +97,7 @@ parameters are unchanged. Palette quality is evaluated visually, not
 claimed solely from entropy/distance metrics. Preserve old fixture
 exports, accepted state and privacy. Mobile controls must fit viewport.
 
-## 3. L2B — Seeded AI draft modes (second priority)
+## 3. L2B — Seeded AI draft modes (implemented)
 
 Add an explicitly selectable starting strategy for each new draft:
 
@@ -161,7 +161,172 @@ exports reproduce input. Verify current tests, compileall, M2 verifier,
 and new regressions. Deterministic mock output need not claim actual
 artistic quality, but should exercise seed handling.
 
-## 4. L3 — Better starting grid / preprocessing research (proposal only)
+## 4. L2C — Batch Lab: repeatable experiments and comparison (next)
+
+### Motivation and scope
+
+The owner exercised live Freehand, Guided, Hybrid and accepted-version
+refinement on the same private reference after L2A/L2B. All produced
+interesting genuine grid artwork. Small refinement patches changed 23
+and 20 cells in two observed runs; this is encouraging for targeted edits,
+not a general quality benchmark. Accepting results between drafts made
+canonical revision/diff counts incomparable. Source-derived colours
+appeared photo-faithful, while an earlier unrelated preset sometimes
+looked more expressive. These are qualitative observations; private
+reference, screenshots and runs must stay local.
+
+The owner wants to continue manual experimentation **and** explicitly
+authorize larger unattended comparisons (e.g. 20–30 or more bounded
+calls). Implement an optional Batch Lab alongside the unchanged one-shot
+workflow. Authorization to build this feature is not authorization to
+launch any particular live batch during development.
+
+### L2C1 — Batch specification, approval and durable sequential runner
+
+- A batch is a frozen matrix of inputs: one selected private reference
+  and its exact frame/framing, target size(s) from existing presets,
+  explicit named palette variants (exact entries, locks and provenance),
+  Freehand/Guided/Hybrid strategies, supported model/effort pairs,
+  one or more explicitly entered art directions, repeat count, and
+  independent run IDs. Default to one model/effort and one prompt. Make
+  expanding each axis deliberate, show the Cartesian product and actual
+  total before approval. Allow a smaller targeted matrix/explicit subset.
+  Never silently add a model, prompt, palette, strategy or refinement.
+- Useful starting preset: 32×32, three strategies, two 12-opaque-colour
+  palettes (source-derived and an explicitly chosen custom/retro palette),
+  Sol/medium, identical art direction, four independent repeats per
+  combination = 24 jobs. Also offer a single-palette 3×4=12 baseline
+  strategy comparison. Presets are editable proposals, never auto-run.
+  Repetitions are independent fresh artist invocations, not refinement
+  chains, not identical deterministic seeds, and not claimed reproducible
+  outputs; record any provider-supported seed only if actually exposed.
+  Freeze/interleave or deterministically shuffle execution order and
+  retain run order so timing/provider drift can be evaluated.
+- Construct/preview the job plan offline, validate every combination
+  before launch, snapshot exact source/frame, baseline grid and preview
+  per palette/size where applicable, prompt/version and artist constraints.
+  Each comparison creates independent candidates from the same blank
+  canonical starting state within its settings; Guided and Hybrid receive
+  their own immutable baseline seed plus the original. Do not mutate
+  existing experiments or chain candidates. Use explicit isolated batch
+  experiment(s) or equivalent immutable snapshot-backed jobs; differing
+  settings must not silently remap a prior experiment or its palette.
+- Before live launch show exact attempt count, selected models/efforts,
+  which source and seed payloads leave Beechan, estimated elapsed time
+  (label estimate; no invented prices/token quotas), and enforceable
+  limits. One distinct owner approval covers exactly that plan and
+  maximum attempt count. Bind approval to a server-side immutable plan
+  digest/nonce and authenticated session; consume once, reject changed,
+  stale, replayed or duplicated submissions. Mock preview/run requires no
+  live invocation and never falls through to live on error.
+- Provide an explicit finite live-attempt cap, with a configurable
+  server-side safety ceiling (suggest 64 attempts initially, subject to
+  validation), per-job timeout and total batch deadline chosen/shown
+  before consent. Optional usage ceiling only if enforceable; explain
+  that returned token totals can be unavailable and spending estimates
+  are not guaranteed. Count every started live attempt (including errors,
+  invalid output, cancellation or unknown completion). Never exceed the
+  approved count; no automatic fixes/retries, alternate models, judges,
+  follow-up jobs or refinement loops. A retry is a new separately
+  approved plan or one-shot action. Stop on authentication/provider
+  quota/safety failure; ordinary per-run validation failure is recorded
+  and may continue only within the already approved plan.
+- Start with one sequential worker and a single global live-artist slot
+  shared with manual jobs. Reuse the existing restricted one-shot Codex
+  artist adapter, tool isolation and strict validator. No persistent
+  model chat/session, embedded agents, broad shell or new listener.
+  Existing live-enabled startup checks and default mock behavior remain.
+  Queue execution is server-side, so closing or refreshing the browser
+  does not lose a running batch. No batch begins at service startup.
+- Persist plan and per-attempt states atomically in the private store:
+  planned/queued, running, succeeded, failed, cancelled, interrupted
+  (or equivalent), timestamps, attempt IDs and known usage/errors.
+  Record dispatch durably before executing to avoid duplicate or
+  unaccounted calls. Show progress, completed/remaining/failed counts,
+  current settings and elapsed time; allow cancel remaining and request
+  termination of the active bounded process using existing cancellation.
+  Preserve completed candidates. On service restart, mark ambiguous
+  in-flight work interrupted and do not automatically resume or replay
+  paid jobs. Offer explicit reapproval for a frozen remaining-job plan,
+  clearly showing already consumed attempts and any unknown outcome.
+  Handle simultaneous requests, reconnect, stale consent and rapid
+  cancel/start safely. Avoid exposing raw private payloads in logs.
+
+### L2C2 — Results laboratory and safe follow-up
+
+- Mobile-first gallery/contact sheet of every candidate, including honest
+  failure/no-result cards, grouped/filterable by strategy, palette, target,
+  model/effort, prompt and repeat. Browse results as they finish. Compare
+  candidates side-by-side against original and each relevant baseline,
+  with native size and common integer-scale zoom/grid controls. Never
+  smooth pixels or silently compare misleading relative magnification.
+- Provide optional blind rating with stable randomized candidate order
+  and condition labels/metadata hidden until reveal (not a claim that
+  palettes/styles cannot be recognized). Capture independent 1–5 ratings
+  or skipped/unrated state for recognizability, expressive/readable
+  shapes, palette/cluster quality and overall appeal; comments and
+  favourites. Keep ratings editable and distinct from accept/reject.
+  No model-based taste score or hidden judge call. Show groups' sample
+  counts, success/invalid/failure counts, median/spread of timings and
+  reported usage, plus rating summaries with unrated counts. Missing
+  usage is unknown, not zero. Small samples are exploratory; do not
+  equate pixel similarity, lower cost or technical validity with merit.
+- Store every candidate's native PNG, exact grid, validation result,
+  palette, source/seed digests, exact request settings, job status,
+  elapsed time and available token usage. Canonical accepted artwork
+  stays separate. For any candidate, permit individual digest-bound
+  acceptance into its own suitable experiment/revision, or an explicit
+  fork into a new isolated workspace preserving parent candidate/grid/
+  source/settings provenance. Never bypass stale-revision validation.
+  To refine from an older/unaccepted candidate, fork with explicit
+  reviewed seed choice; refinement uses that candidate's exact grid,
+  preview and original, not the most recently accepted unrelated image.
+  Each live refinement has separate one-shot consent unless included in
+  a future explicitly approved batch plan; no automatic refinement in
+  this milestone. Keep existing manual acceptance semantics intact.
+- Export private ZIP with candidate grids/native PNGs, integer previews,
+  contact sheet, machine-readable manifest, CSV/JSON report, ratings,
+  status/usage metadata, seed/prompt provenance and reproducibility
+  limitations. Original/reference inclusion remains opt-in. Use current
+  auth, size limits and local storage policies. Keep all private runs
+  out of public GitHub, and never automatically share or publish export.
+
+### Acceptance and handoff
+
+Deliver L2C1 and L2C2 as small reviewable implementation steps. No live
+model inference during development without approval of a specific plan.
+Use original synthetic fixtures, disposable QA root/port and credential-
+free adapter tests. Test at least a full 24-attempt mock batch over the
+three strategies, two palettes and four repeats; validate expected
+parameters, baseline identity and independent starts, exact output
+pixels, attempt accounting and no mutation/automatic acceptance. Inject
+invalid output, timeout, provider failure, duplicate launch, concurrent
+manual job, cancellation, interrupted/restarted process, stale or altered
+plan approval and repeated resume; prove no excess invocation or implicit
+live retry. Check persistence/reload, blind ratings, filtering/comparison,
+explicit candidate fork/review, existing manual workflows, private export
+and missing-usage treatment. Browser QA on desktop and portrait phone;
+record actual tested counts and limitations. Existing engine tests, M2
+verifier, compileall and JS checks must pass.
+
+After tests, coordinate the normal local Beechan Lab handoff without
+touching old private experiments, and give the owner a clear way to
+preview and authorize the first actual 24-job plan. No public listener,
+automatic deployment elsewhere, M3 or Android. Do not claim mock results
+demonstrate artist quality.
+
+### Follow-on experiments (not additional implementation scope)
+
+Once real batches are available, compare freehand vs seeded composition
+across multiple authorized references (portrait, bird, bug, illustration),
+compare different prompt styles and model/effort pairs, and evaluate
+photographic vs artistic/custom palettes. An artistic palette generator
+(with deliberate contrast and colour ramps), reference overlay beneath
+the grid and better deterministic preprocessing are promising follow-ons;
+do not introduce them as confounding changes in this milestone. The Lab
+should let the evidence guide those decisions.
+
+## 5. L3 — Better starting grid / preprocessing research (proposal only)
 
 Do not conflate a source palette with the difficult problem of semantic
 shape simplification. We need to measure whether a smart underdrawing
@@ -207,17 +372,19 @@ Possible experimental pipeline:
    visual evidence, not by maximizing pixel similarity only.
 
 Potential later L4 ideas (not authorized): better region selection,
-manual pixel touchups, compare specific candidate pairs / seed versions,
+manual pixel touchups, reference overlays and advanced branch editing,
 artist-proposed palette changes as a separate explicit new experiment,
 multi-resolution planning (coarse silhouette then details), compact
 delta outputs for targeted refinement, optional masks/semantic hints,
 persistent artist session (M3) and Android (M4).
 
-## 5. Scope, integration and stopping point
+## 6. Scope, integration and stopping point
 
-First implement **L2A and L2B** in two small reviewable steps; stop if
-scope grows and document unresolved issues. L3 preprocessing research is
-recorded for later product discussion, not part of the first task.
+L2A and L2B are complete. The next task is L2C (bounded batch runner,
+then comparative results and explicit candidate branching). L3
+preprocessing research remains a proposal until real batch findings are
+available. Preserve the manual one-shot workflow and its consent.
+
 No M3, Android, generic editing engine, new public listener, auto
 publication, broad tool permissions, unbounded model activity or
 automatic changes to existing experiments. Preserve the user's active
@@ -229,27 +396,30 @@ model run. Revalidate actual CLI if config changes.
 
 Write dated implementation log, test evidence, relevant public-safe
 screenshots, instructions and limitations, commit/push as authorized.
-Hand over for owner phone testing and optional one-shot live experiments.
+Hand over for owner phone testing and explicit live batch approval.
 
-## 6. Copyable CLI handoff
+## 7. Copyable CLI handoff (L2C)
 
 > Read AGENTS.md, brainstorm.md, development.md, docs/pixerr-lab.md
-> and docs/lab-roadmap.md. Proceed with L2A and L2B only using verified
-> Tokebako workflow. Add automatic source-derived palette suggestions,
-> editable colour count, lockable/manual swatches, source eyedropper
-> and live deterministic baseline preview in setup. Preserve the fixed
-> palette of existing saved experiments. Then add Freehand, Guided and
-> Hybrid draft strategies, with immutable baseline grid + exact preview
-> supplied as a seed for Guided/Hybrid alongside the original reference.
-> Keep seed distinct from canonical accepted state, retain exact pixel
-> validation, revision/digest-bound explicit accept/reject, separate
-> accepted-version refinement and per-job live consent. Record seed
-> provenance and input settings. Use mocks/synthetic fixtures to test all
-> modes and 16/32/64 sizes; verify actual request constraints, all prior
-> tests/M2 artifacts, mobile UI, private data isolation and race handling.
-> Do not submit live artist calls without my request, publish personal
-> inputs, change deployed services, or mutate old experiments. Develop
-> using isolated QA storage, then coordinate normal local Lab handoff.
-> Document actual results/limitations and commit/push public-safe work.
-> Stop before L3 preprocessing, M3 or Android; leave further algorithms
-> for visual experimentation with me.
+> and docs/lab-roadmap.md after safely updating main. Implement L2C only:
+> first the bounded Batch Lab plan/consent/sequential runner, then the
+> comparative results laboratory with blind ratings, export and explicit
+> candidate forks for separately authorized refinement. Keep manual
+> one-shot experimentation working unchanged. Support matrix selection
+> (strategy, fixed palette, target, model/effort, prompt, repeats), with
+> a 24-job starter preset (3 strategies × 2 explicit palettes × 4 repeats,
+> 32×32, same model/effort/prompt). Freeze the input plan; one explicit
+> owner approval authorizes exactly its counted attempts and finite
+> deadlines. Reuse restricted artist adapter, strict pixel validation,
+> immutable seed/candidate metadata and digest-bound human review.
+> Run sequentially, persist progress and accounting before dispatch,
+> allow cancellation, never silently retry/resume/add jobs or auto-accept.
+> Keep independent comparison starts, preserve every outcome, show a
+> mobile-friendly gallery and matching integer-zoom comparisons, grouped
+> statistics and private export. Follow L2C acceptance criteria using
+> synthetic fixtures and disposable QA, including a complete 24-job mock
+> suite, interruption, replay, concurrency and consent tests. Use verified
+> Tokebako workflow; no live model use during development unless I approve
+> a specific frozen batch. Preserve existing experiments and privacy.
+> Record evidence and limitations, commit/push public-safe changes and
+> coordinate normal local Lab handoff; stop before L3/M3/Android.
