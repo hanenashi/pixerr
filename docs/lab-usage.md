@@ -106,6 +106,35 @@ gallery** to restore the previous position. Light, dark and checkerboard
 backdrops affect the display only. Filters and advanced matrix controls
 are expandable.
 
+## Manage and clear references
+
+During Create, **Clear reference** removes the selected upload, temporary
+framed source, source-derived palette and baseline preview while retaining
+the experiment name, profile, size and directions. A replacement can be
+chosen immediately. In-flight setup responses cannot restore the cleared
+image.
+
+Open **Manage** to search saved experiments and batches. Select individual
+records or **Select visible**, then confirm **Delete selected records
+forever**. Whole-record deletion removes the saved reference and all
+artifacts in that record. Independently saved copies/forks and downloaded
+ZIPs remain separate.
+
+Use **Jobs** to inspect numbered thumbnails and select individual job
+results. Accepted manual history is protected because later revisions
+depend on it; delete the full experiment to remove that history. For
+stopped batches, dispatched results can be pruned individually. Pruning
+removes artwork, proposals, notes and evaluations while retaining the
+frozen plan and minimal dispatch/usage accounting as a pruned entry.
+Deleting an entire batch removes its plan and reference. Removing a
+remaining-job plan disables replay from its parent. Active records
+cannot be deleted. Refresh to update their status after jobs finish.
+
+Permanent deletion requires explicit confirmation. There is no Lab trash
+or undo for deletion. Minimal operation IDs are retained for pruned manual
+jobs to prevent duplicate dispatch. Any interrupted committed cleanup is
+finished on next server startup.
+
 ## Research workflow
 
 - Select an original PNG, JPEG or WebP (8 MiB, up to 4096 pixels per side);

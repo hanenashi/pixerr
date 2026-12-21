@@ -7,13 +7,14 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
   <script src="/batch.js" defer></script>
+  <script src="/manager.js" defer></script>
   <link rel="stylesheet" href="/batch.css">
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="pixel-logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><strong>PIXERR Lab</strong></div>
   <span id="mode-badge" class="badge">Private workspace</span>
-  <div class="top-end"><label for="experiment-list" class="sr-only">Saved experiments</label><select id="experiment-list" hidden><option value="">Saved experiments</option></select><button id="new-experiment" hidden>Create</button><button id="refine-path" hidden>Refine</button><button id="batch-toggle" hidden>Lab</button><button id="logout" hidden>Lock</button></div>
+  <div class="top-end"><label for="experiment-list" class="sr-only">Saved experiments</label><select id="experiment-list" hidden><option value="">Saved experiments</option></select><button id="new-experiment" hidden>Create</button><button id="refine-path" hidden>Refine</button><button id="batch-toggle" hidden>Lab</button><button id="manager-toggle" hidden>Manage</button><button id="logout" hidden>Lock</button></div>
 </header>
 <main>
   <section id="login-panel" class="panel login-panel">
@@ -34,7 +35,7 @@
               <div class="thumb checker"><img id="upload-preview" alt="Selected reference" hidden><span id="upload-placeholder">PNG<br>JPEG<br>WebP</span></div>
               <div><span id="upload-name">No reference selected</span><small>Up to 8 MiB · 4096 px per side</small></div>
             </div>
-            <input id="upload" type="file" accept="image/png,image/jpeg,image/webp">
+            <input id="upload" type="file" accept="image/png,image/jpeg,image/webp"><button type="button" id="clear-reference" disabled>Clear reference</button>
             <button type="button" id="demo">Use bird example</button><details id="reuse-panel"><summary>Reuse saved reference</summary><label>Saved experiment<select id="reuse-source"><option value="">Choose saved experiment</option></select></label><button type="button" id="reuse-reference">Reuse settings and reference</button></details>
             <label>Artwork profile<select id="profile"><option value="custom">Custom / neutral</option><option value="character">Character portrait</option><option value="faithful">Faithful portrait</option><option value="sprite">Sprite / icon</option><option value="retro">Retro illustration</option><option value="scene">Landscape / scene</option></select></label>
             <p id="profile-intent" class="muted"></p><button type="button" id="profile-reset">Reset to profile</button>
@@ -149,6 +150,20 @@
       <details id="batch-stats"><summary>Condition statistics</summary><p class="muted">Exploratory samples. Missing usage is unknown.</p><div id="batch-stats-table"></div></details>
       <label class="checkbox"><input id="batch-export-source" type="checkbox"> Include framed reference for likeness review (may be private)</label><p class="muted">Full export reveals conditions, including blind ratings. Omitting reference limits likeness review. Review before sharing manually with ChatGPT.</p>
       <a id="batch-export" class="button" download>Export for review (ZIP)</a>
+    </section>
+  </section>
+  <section id="manager-panel" class="panel" hidden>
+    <div class="section-title"><h1>Manage experiments</h1><button id="manager-refresh">Refresh</button></div>
+    <p class="muted">Select saved experiments or batches to delete permanently. Open a record to prune individual jobs.</p>
+    <p id="manager-error" class="error" role="alert"></p>
+    <label>Search<input id="manager-search" type="search" placeholder="Filter by name"></label>
+    <div class="batch-actions"><button id="manager-select-all">Select visible</button><button id="manager-clear">Clear selection</button><button id="manager-delete" class="danger" disabled>Delete selected records forever</button></div>
+    <div id="manager-records" class="manager-records"></div>
+    <section id="manager-detail" hidden>
+      <div class="section-title"><h2 id="manager-detail-title"></h2><button id="manager-open">Open</button></div>
+      <p id="manager-detail-note" class="muted"></p>
+      <div class="batch-actions"><button id="manager-select-jobs">Select removable jobs</button><button id="manager-clear-jobs">Clear selection</button><button id="manager-delete-jobs" class="danger" disabled>Delete selected jobs forever</button></div>
+      <div id="manager-jobs" class="manager-jobs"></div>
     </section>
   </section>
 </main>

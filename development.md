@@ -754,3 +754,36 @@ as subsets rather than added to totals.
   the existing token in Beechan App if prompted. Physical phone testing
   and further live experiments remain owner-driven. Stop before L2E,
   L3, rectangular/tiling work, new artistic algorithms, M3 or Android.
+
+## 2026-12-21 — Clear reference and private experiment manager
+
+- Added Clear reference in Create. It discards the temporary source,
+  upload input, palette/locks and preview without resetting the selected
+  profile, canvas size, name or direction. Setup version guards reject
+  stale upload/preview responses after clearing.
+- Added a searchable Manage destination with selectable experiment and
+  batch records, numbered job thumbnails, bulk visibility selection,
+  open/refresh actions and explicit confirmation for permanent deletion.
+  Whole-record deletion removes the stored directory. Manual prune
+  removes selected unaccepted job data and PNGs while retaining accepted
+  history and minimal request IDs to prevent replay. Batch prune removes
+  selected stopped/dispatched result data and PNGs, retaining the frozen
+  plan, original outcome, timing/usage and dispatch accounting as a
+  pruned state. Whole-batch deletion removes the plan and reference.
+  Active records and accepted manual revisions are protected.
+  Deleting a remaining-plan child permanently closes its parent's
+  resume path. Deletion precedes artifact cleanup durably; startup
+  finishes interrupted committed cleanup. Existing copies/forks remain
+  independent.
+- Actual Tokebako validation passed on CLI 0.174.0 (cap, depth, solo).
+  All 37 tests passed, including selective prune, accepted/active
+  protection, duplicate request replay prevention, pruned batch export,
+  parent resume protection and interrupted cleanup. M2 verifier,
+  compileall and all three browser JS syntax checks passed.
+- Disposable mock QA on port 8797 exercised clearing a source with
+  profile/name retained, confirmation cancellation, successful job and
+  whole-record deletion, accepted-history protection, 320/390/desktop
+  layout, batch result pruning and whole-batch deletion, dispatch counts
+  and reopening the Lab after deletion. Published synthetic manager
+  screenshots. No private deletion and no live inference occurred
+  during development.

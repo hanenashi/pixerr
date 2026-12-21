@@ -83,7 +83,8 @@
   async function list() {
     const rows=await api("/api/batches"); el("list").replaceChildren(new Option("Choose batch",""));
     for(const b of rows)el("list").append(new Option(b.name+" · "+b.status,b.id));
-    if(record)el("list").value=record.id;
+    if(record && rows.some(r=>r.id===record.id))el("list").value=record.id;
+    else if(record)newPlan();
     const experiments=await api("/api/experiments");
     const old=val("source");el("source").replaceChildren(new Option("Select saved reference",""));
     for(const e of experiments)el("source").append(new Option(e.name,e.id));
@@ -186,11 +187,13 @@
   }
   function render(next) {
     const changed=record?.id!==next.id;record=next;localStorage.setItem("pixerr-batch-id",record.id);
+    if(selected&&!next.attempts.some(a=>a.id===selected&&a.status!=="pruned"))selected=null;
+    if(pinned&&!next.attempts.some(a=>a.id===pinned&&a.status==="succeeded"))pinned=null;
     if(changed){selected=null;pinned=null;ratingDirty=false;el("consent").checked=false;el("blind").checked=false;options();}
     el("builder").hidden=true;el("plan").hidden=el("blind").checked;el("results").hidden=false;el("list").value=record.id;
     const p=record.plan,c=record.counts;
     $("mode-badge").textContent=p.mode==="live"?"Live plan":"Mock mode";el("result-mode").textContent=p.mode==="mock"?"Mock simulation":"Live artist";el("plan-name").textContent=p.name;el("status").textContent=record.status;
-    el("progress").textContent=`${c.started}/${c.total} dispatched · ${c.succeeded||0} succeeded · ${c.failed||0} failed · ${c.unstarted} unstarted · ${c.unknown} ambiguous · ${c.live_attempts} live`+(record.error?" · "+record.error:"")+(p.resumed_from?` · Parent consumed ${p.resumed_from.consumed}, uncertain ${p.resumed_from.unknown}`:"");
+    el("progress").textContent=`${c.started}/${c.total} dispatched · ${c.succeeded||0} succeeded · ${c.failed||0} failed · ${c.pruned||0} pruned · ${c.unstarted} unstarted · ${c.unknown} ambiguous · ${c.live_attempts} live`+(record.error?" · "+record.error:"")+(p.resumed_from?` · Parent consumed ${p.resumed_from.consumed}, uncertain ${p.resumed_from.unknown}`:"");
     el("limits").textContent=`${p.mode.toUpperCase()} · up to ${p.attempt_cap} attempts · ${p.timeout}s/job · ${p.deadline}s total · no retries · illustrative estimate at 45s/job: ${Math.ceil(p.attempt_cap*45/60)} min. Live sends the framed reference and exact art directions; Guided/Hybrid also send the frozen baseline grid and enlarged preview. Tokens may be unreported.`;
     const current=record.attempts.findIndex(a=>a.status==="running");
     if(current>=0)el("progress").textContent+=" · Current "+describe(p.runs[current],p.conditions[p.runs[current].condition])+" · "+Math.max(0,Math.round(Date.now()/1000-record.attempts[current].started))+"s";
@@ -202,7 +205,7 @@
     el("approval").hidden=record.status!=="planned";el("consent").parentElement.hidden=p.mode!=="live";
     el("launch").disabled=!record.approval_nonce||(p.mode==="live"&&!el("consent").checked);
     el("renew").hidden=!!record.approval_nonce;el("cancel").hidden=!record.active;
-    el("resume").hidden=record.active||record.status==="planned"||!c.unstarted;
+    el("resume").hidden=record.active||record.status==="planned"||!c.unstarted||record.remaining_plan_deleted;
     exportLink();gallery();stats();
   }
   function exportLink(){if(record)el("export").href=base()+"/export"+(el("export-source").checked?"?include_source=1":"");}
@@ -231,8 +234,8 @@
   on("save-rating",async()=>{const ratings=Object.fromEntries(labels.map(k=>[k,val("rating-"+k)?Number(val("rating-"+k)):null]));const next=await api(base()+"/attempts/"+selected+"/rate",{ratings,comments:val("comments"),favourite:el("favourite").checked});ratingDirty=false;render(next);});
   on("pin",()=>{pinned=pinned===selected?null:selected;review();});
   on("fork",async()=>{const a=record.attempts.find(a=>a.id===selected);const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");const state=await api(base()+"/attempts/"+a.id+"/fork",{digest:a.review_digest,request_id});applyExperiment(state,true);await refreshList();toggle(false);refinePath();});
-  $("batch-toggle").onclick=()=>action(async()=>{toggle(!shown);if(shown)await list();});
-  window.pixerrBatch={close:()=>toggle(false),restore:async()=>{
+  $("batch-toggle").onclick=()=>action(async()=>{window.pixerrManager?.close();toggle(!shown);if(shown){await list();if(record)render(await api(base()));}});
+  window.pixerrBatch={close:()=>toggle(false),open:async id=>{toggle(true);await list();render(await api("/api/batches/"+id));},restore:async()=>{
     choices("sizes",["16","32","64"],["32"]);choices("strategies",["freehand","guided","hybrid"],["freehand","guided","hybrid"]);choices("models",pairs,["gpt-6.2-sol/medium"]);
     el("prompts").value=capabilities.default_direction;el("mode").querySelector('[value="live"]').disabled=!capabilities.live_enabled;
     if(localStorage.getItem("pixerr-batch-open")==="1"){toggle(true);await list();const id=localStorage.getItem("pixerr-batch-id");if(id&&[...el("list").options].some(o=>o.value===id))render(await api("/api/batches/"+id));}changeCount();

@@ -44,7 +44,7 @@ def attempt_counts(record):
         counts[status] = counts.get(status, 0) + 1
     started = sum(attempt.get("started") is not None for attempt in attempts)
     unknown = sum(attempt.get("started") is not None and
-                  (attempt["status"] in ("interrupted", "cancelled") or
+                  (attempt.get("prior_status",attempt["status"]) in ("interrupted", "cancelled") or
                    attempt.get("failure_kind") in ("timeout", "provider"))
                   for attempt in attempts)
     return {"total": len(attempts), "started": started,
@@ -472,6 +472,7 @@ class BatchLab(BatchResults):
         with self.store.lock:
             parent = self.load(batch_id)
             require(parent["status"] in TERMINAL, "Wait until the batch stops")
+            require(not parent.get("remaining_plan_deleted"), "Remaining plan was permanently deleted")
             if parent.get("remaining_plan_id"):
                 child_id = parent["remaining_plan_id"]
                 if (self.root / child_id).is_dir():

@@ -152,6 +152,37 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual(manifest["attempts"][0]["comments"],'=Synthetic "quote"\nline')
                 self.assertEqual(bundle.read(f"candidates/{aid}-1x.png"),batch.image(bid,"candidate",1,aid))
 
+    def test_manager_prune_batch_result_and_delete(self):
+        record=self.create(repeats=1)
+        self.launch(record)
+        saved=self.wait(record["id"])
+        attempt=saved["attempts"][0]
+        manager=self.store.manager
+        manager.delete_jobs("batch",record["id"],{"confirmation":"DELETE","ids":[attempt["id"]]})
+        after=self.store.batches.load(record["id"])
+        self.assertEqual(after["plan_digest"],saved["plan_digest"])
+        self.assertEqual(after["attempts"][0]["status"],"pruned")
+        self.assertEqual(after["attempts"][0]["prior_status"],"succeeded")
+        self.assertNotIn("grid",after["attempts"][0])
+        self.assertFalse(self.store.batches.file(record["id"],attempt["id"]+"-1.png").exists())
+        self.assertEqual(self.store.batches.get(record["id"],SESSION)["counts"]["started"],6)
+        path=Path(self.directory.name)/"pruned.zip"
+        path.write_bytes(self.store.batches.export(record["id"],False))
+        self.assertEqual(verify(path)[0],6)
+        manager.delete_records({"confirmation":"DELETE","records":[{"kind":"batch","id":record["id"]}]})
+        self.assertFalse((self.store.batches.root/record["id"]).exists())
+        self.assert_source_unchanged()
+
+    def test_delete_remaining_plan_disables_replay(self):
+        parent=self.create(repeats=1,deadline=1)
+        self.launch(parent)
+        self.wait(parent["id"])
+        child=self.store.batches.resume(parent["id"],SESSION)
+        self.store.manager.delete_records({"confirmation":"DELETE","records":[{"kind":"batch","id":child["id"]}]})
+        with self.assertRaises(ValidationError):
+            self.store.batches.resume(parent["id"],SESSION)
+        self.assertEqual(len(self.calls),0)
+
     def test_deadline_does_not_dispatch_outside_budget(self):
         record=self.create(repeats=1,deadline=1)
         self.launch(record)

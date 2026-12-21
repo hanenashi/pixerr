@@ -30,6 +30,7 @@ function applyProfile(){
   resolvedSetup();
 }
 function refinePath(){
+  window.pixerrManager?.close();
   refineMode=true; $("workbench").classList.add("refine-mode");
   window.pixerrBatch?.close();
   if(experiment){
@@ -106,6 +107,19 @@ function jobUsage(job) {
 }
 function discardDraft(id) {
   if (id) api(`/api/setup/${id}/discard`, {}).catch(() => {});
+}
+function clearReference() {
+  setupVersion++; paletteVersion++; previewVersion++;
+  clearTimeout(previewTimer); discardDraft(draftId);
+  draftId=null;palette=[];locks=[];paletteSource="Source-derived";setupLoading=false;suggesting=false;previewReady=false;
+  $("upload").value="";$("reuse-source").value="";$("upload-name").textContent="No reference selected";
+  $("upload-preview").hidden=true;$("upload-placeholder").hidden=false;
+  for(const id of ["upload-preview","setup-reference","setup-baseline","setup-mini-baseline"])$(id).removeAttribute("src");
+  $("setup-baseline").hidden=true;$("setup-inline-preview").hidden=true;$("setup-preview-content").hidden=true;
+  $("setup-baseline-placeholder").hidden=false;$("comparison-empty").hidden=false;
+  $("palette-status").textContent="Load a reference for source-derived colours.";
+  $("sample-status").textContent="";$("experiment-subtitle").textContent="Select a reference to continue.";
+  renderPalette();error();updateControls();
 }
 function resetSetup() {
   refineMode=false;paletteSource="Source-derived";$("workbench").classList.remove("refine-mode");
@@ -507,6 +521,7 @@ function updateControls() {
   if(capabilities)resolvedSetup();
   if(experiment)$("artist-resolved").textContent=`${experiment.size}×${experiment.size} · ${experiment.profile?.palette_source||"Fixed palette"} · ${experiment.palette.length-1} opaque colours · ${refineMode?"Accepted refinement":$("strategy").value} · ${$("model").value}/${$("effort").value} · ${experiment.framing} · Instructions: ${experiment.instructions} · Job direction: ${$("direction").value||"(none)"}`;
   const active = activeJob(), live = $("artist-mode").value === "live";
+  $("clear-reference").disabled = pending || (!draftId && !setupLoading && !$("upload").value);
   $("create").disabled = pending || !draftId || setupLoading || suggesting || !previewReady;
   $("regenerate").disabled = !draftId || setupLoading || suggesting;
   $("preset").disabled = !draftId || setupLoading;
@@ -569,7 +584,7 @@ async function initialize() {
   $("mode-badge").textContent = "Mock mode";
   $("artist-mode").querySelector('option[value="live"]').disabled = !capabilities.live_enabled;
   $("capability").textContent = `${capabilities.cli} · CLI authentication ${capabilities.authenticated ? "available" : "unavailable"} · ${capabilities.live_enabled ? "live preflight passed" : "mock-only startup"}`;
-  $("batch-toggle").hidden = false; $("refine-path").hidden=false;
+  $("batch-toggle").hidden = false; $("refine-path").hidden=false; $("manager-toggle").hidden=false;
   const previous = localStorage.getItem("pixerr-experiment");
   populateModels(); resetSetup();
   const list = await refreshList();
@@ -604,14 +619,15 @@ $("login-form").addEventListener("submit", async event => {
   catch (err) { $("login-error").textContent = err.message; }
 });
 $("logout").addEventListener("click", async () => { try { await api("/api/logout", {}); location.reload(); } catch (err) { error(err.message); } });
-$("new-experiment").addEventListener("click",()=>{window.pixerrBatch?.close();resetSetup();});
+$("new-experiment").addEventListener("click",()=>{window.pixerrManager?.close();window.pixerrBatch?.close();resetSetup();});
+$("clear-reference").addEventListener("click",clearReference);
 $("refine-path").addEventListener("click",refinePath);
 $("profile").addEventListener("change",applyProfile);$("profile-reset").addEventListener("click",applyProfile);
 $("setup-form").addEventListener("input",resolvedSetup);
 $("manual-backdrop").addEventListener("change",()=>{$("comparison-content").dataset.backdrop=$("manual-backdrop").value;});
 $("new-from-setup").addEventListener("click", resetSetup);
 $("experiment-list").addEventListener("change", async event => {
-  window.pixerrBatch?.close();
+  window.pixerrManager?.close();window.pixerrBatch?.close();
   const id = event.target.value;
   if (!id) { resetSetup(); return; }
   await action(async () => { applyExperiment(await api("/api/experiments/" + id), true); });

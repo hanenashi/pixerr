@@ -55,7 +55,7 @@ def row_for(attempt, run, condition, mode, prefix, index, manual=False):
             "opaque_colours": len(palette)-1, "strategy": run.get("strategy"), "model": run.get("model"),
             "effort": run.get("effort"), "prompt_id": run.get("prompt"), "repeat": run.get("repeat"),
             "mode": mode, "started": attempt.get("started"), "finished": attempt.get("finished"),
-            "status": attempt["status"], "failure_kind": attempt.get("failure_kind"),
+            "status": attempt["status"], "prior_status":attempt.get("prior_status"), "failure_kind": attempt.get("failure_kind"),
             "elapsed_seconds": attempt.get("elapsed_seconds", (attempt.get("metadata") or {}).get("elapsed_seconds")),
             **{key: usage.get(key) for key in USAGE_KEYS},
             **{"rating_"+key: ratings.get(key) for key in RATING_KEYS},
@@ -73,9 +73,10 @@ def counts(rows):
             "invalid": sum(r["failure_kind"] == "invalid" for r in rows),
             "failed": sum(r["status"] == "failed" for r in rows),
             "aborted": sum(r["status"] in ("cancelled", "interrupted") for r in rows),
+            "pruned": sum(r["status"]=="pruned" for r in rows),
             "remaining": len(rows)-dispatched,
             "unknown_outcome": sum(r["started"] is not None and
-                (r["status"] in ("running", "interrupted", "cancelled") or
+                ((r.get("prior_status") or r["status"]) in ("running", "interrupted", "cancelled") or
                  r["failure_kind"] in ("timeout", "provider")) for r in rows)}
 
 

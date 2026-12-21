@@ -154,6 +154,8 @@ class LabStore:
 
         from .lab_batch import BatchLab
         self.batches = BatchLab(self, batch_cap)
+        from .lab_manage import LabManager
+        self.manager = LabManager(self)
 
     def close(self):
         with self.lock:
@@ -286,7 +288,7 @@ class LabStore:
         require(type(request_id) is str and ID.fullmatch(request_id), "Invalid request ID")
         with self.lock:
             state = self.load(experiment)
-            if any(job["request_id"] == request_id for job in state["jobs"]):
+            if any(job["request_id"] == request_id for job in state["jobs"]) or request_id in state.get("pruned_requests",[]):
                 return self.view(state)
             require(self.active is None, "Another artist job is still active")
             require(len(state["jobs"]) < MAX_JOBS, "This experiment has reached its job limit")

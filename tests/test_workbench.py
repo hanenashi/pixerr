@@ -188,6 +188,46 @@ class StoreTests(unittest.TestCase):
         path.write_bytes(self.store.export(state["id"]))
         self.assertEqual(verify(path)[0],len(refined["jobs"]))
 
+    def test_manager_prune_and_delete(self):
+        state=self.create()
+        accepted=self.generate(state)
+        state=self.approve(state["id"],accepted)
+        request=self.request(state)
+        self.store.start(state["id"],request)
+        discarded=self.wait(state["id"])
+        manager=self.store.manager
+        before=copy.deepcopy(self.store.load(state["id"])["workspace"])
+        with self.assertRaises(ValidationError):
+            manager.delete_jobs("experiment",state["id"],{"ids":[accepted["id"]],"confirmation":"DELETE"})
+        with self.assertRaises(ValidationError):
+            manager.delete_jobs("experiment",state["id"],{"ids":[discarded["id"]]})
+        manager.delete_jobs("experiment",state["id"],{"ids":[discarded["id"]],"confirmation":"DELETE"})
+        self.assertEqual(self.store.load(state["id"])["workspace"],before)
+        self.assertFalse(self.store.safe_file(state["id"],discarded["id"]+"-native.png").exists())
+        self.assertEqual(len(self.store.get(state["id"])["jobs"]),1)
+        self.store.start(state["id"],request)
+        self.assertIsNone(self.store.active)  # consumed request cannot be dispatched again
+        self.assertEqual(len(self.store.get(state["id"])["jobs"]),1)
+        second=self.create()
+        self.store.start(second["id"],self.request(second))
+        with self.assertRaises(ValidationError):
+            manager.delete_records({"confirmation":"DELETE","records":[{"kind":"experiment","id":second["id"]}]})
+        self.wait(second["id"])
+        manager.delete_records({"confirmation":"DELETE","records":[{"kind":"experiment","id":second["id"]}]})
+        self.assertFalse((self.store.root/second["id"]).exists())
+        self.assertEqual(len(manager.records()),1)
+        # Recover a persisted deletion whose artifact unlink was interrupted.
+        orphan=self.store.safe_file(state["id"],discarded["id"]+"-native.png")
+        orphan.write_bytes(b"synthetic orphan")
+        pending=self.store.root/(".delete-"+"a"*32)
+        pending.mkdir()
+        (pending/"synthetic").write_text("pending cleanup")
+        self.store.close()
+        self.store=LabStore(self.temp.name)
+        self.assertFalse(orphan.exists())
+        self.assertFalse(pending.exists())
+        self.assertEqual(self.store.load(state["id"])["workspace"],before)
+
     def test_duplicate_cancel_restart_and_live_consent(self):
         state = self.create()
         data = self.request(state)

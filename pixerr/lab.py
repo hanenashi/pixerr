@@ -125,6 +125,7 @@ class LabHandler(BaseHTTPRequestHandler):
                 return
             route = url.path
             assets = {"/": ("index.html", "text/html; charset=utf-8"),
+                      "/manager.js": ("manager.js", "text/javascript; charset=utf-8"),
                       "/batch.js": ("batch.js", "text/javascript; charset=utf-8"),
                       "/batch.css": ("batch.css", "text/css; charset=utf-8"),
                       "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -193,6 +194,15 @@ class LabHandler(BaseHTTPRequestHandler):
                     self.error(404, "Unknown setup action")
             else:
                 self.error(404, "Unknown setup action")
+            return
+        if route == "/api/manage":
+            self.reply(200,store.manager.delete_records(self.body()) if mutate else store.manager.records())
+            return
+        manage_parts=route.strip("/").split("/")
+        if len(manage_parts)==4 and manage_parts[:2]==["api","manage"]:
+            kind,identifier=manage_parts[2:]
+            self.reply(200,store.manager.delete_jobs(kind,identifier,self.body()) if mutate
+                       else store.manager.details(kind,identifier))
             return
         if route == "/api/batches":
             self.reply(201 if mutate else 200,
