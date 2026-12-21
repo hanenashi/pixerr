@@ -1,7 +1,7 @@
 # PIXERR — brainstorm and battle plan
 
 Updated: 2026-12-21 (JST)
-Status: M0–M2 and Lab L1/L2A/L2B implemented; owner testing underway. L2C batch experimentation is the next approved development milestone.
+Status: M0–M2 and Lab L1/L2A–L2C implemented; real owner batch testing underway. L2D usability and complete review exports is next.
 
 ## 1. Why PIXERR exists
 
@@ -269,9 +269,9 @@ Preserve shared framing, palette integrity, per-job consent and exact
 approval. Test the new controls with mock/synthetic inputs before
 owner-authorized live jobs.
 
-### M2.7 — PIXERR Lab L2C, bounded batch experimentation (next)
+### M2.7 — PIXERR Lab L2C, bounded batch experimentation (implemented)
 
-See [L2C roadmap and current handoff](docs/lab-roadmap.md#4-l2c--batch-lab-repeatable-experiments-and-comparison-next).
+See [L2C roadmap and current handoff](docs/lab-roadmap.md#4-l2c--batch-lab-repeatable-experiments-and-comparison-implemented).
 The owner wants to keep the manual playground and add explicit approval
 of larger unattended comparisons. Freeze a matrix of strategies, palettes,
 targets, model/effort pairs, prompts and independent repeats; preview the
@@ -286,10 +286,27 @@ authorized refinement. Keep the existing manual route, strict pixel
 contract and private data protection. Develop with mock tests only; the
 owner approves each actual live batch from the finished UI.
 
-The subsequent Lab research pass (L3) compares smarter deterministic
-starting grids (edge-aware simplification, perceptual colour matching and
-preprocessing controls) against the preserved original baseline.
-L3 remains a proposal to revisit after L2C visual evidence.
+### M2.8 — PIXERR Lab L2D, usability and complete review exports (next)
+
+See [L2D roadmap](docs/lab-roadmap.md#5-l2d--usability-first-lab-and-complete-review-exports-next).
+Owner will keep gathering real batches before deciding on new artist
+strategies. Present existing capabilities through simple Create, Refine
+and Lab paths, versioned editable artwork profiles, question-driven batch
+presets, advanced settings, honest resolved inputs and compact native-size
+gallery with tap-to-inspect. Retain all controls, strict consent, existing
+history and complete statistical/visual evidence. Make a single full
+review ZIP easy for the owner to share manually with ChatGPT: compact
+grouped PNG contact sheets, stable candidate numbers, summary, complete
+manifest, unique CSV column names, exact native/preview/seed/palette/
+prompt/usage/ratings and failure evidence; framed reference remains an
+explicit opt-in. No direct upload or artist algorithm changes. Develop
+with mocks only and keep private data local.
+
+Later L2E (proposal) adds rectangular canvases and source framing.
+L3 compares smarter deterministic starting grids or different artist
+strategies after more controlled real comparisons. Larger tiled artwork,
+reference overlay and manual pixel editing are discussion items only.
+Do not begin those while implementing L2D.
 
 ### M3 — Controlled persistent session (proposal, not yet approved)
 
@@ -321,8 +338,8 @@ Do not dilute the initial discovery question with feature checklists.
 M0–M2 are implemented; one reference demonstrates technical feasibility,
 not generalized quality or artistic superiority. M2.5 (PIXERR Lab) now provides the mock/fixture workflow, explicit per-run
 inference consent and reviewed acceptance. See [Lab usage](docs/lab-usage.md).
-L2A/L2B are implemented and owner testing is underway. L2C is next;
-L3 remains a research proposal.
+L2A–L2C are implemented and actual owner testing is underway. L2D is
+next; L2E and L3 remain proposals.
 M3, Android development and autonomous iterations are still separate.
 
 Development and runtime artist budgets are distinct. Use Tokebako for
