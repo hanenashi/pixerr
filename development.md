@@ -503,3 +503,23 @@ as subsets rather than added to totals.
   browser session; the existing access token can be copied from
   Beechan App. No new service, listener, inference, Android work
   or L3 preprocessing. Stop for owner testing and visual comparisons.
+
+## 2026-12-21 — Lab L2C planning after owner comparison
+
+- Owner's live 32×32 comparisons exercised Freehand, Guided, Hybrid and
+  accepted-version refinements with source-derived colours. Two small
+  refinement proposals reported 23 and 20 changed cells. These are private,
+  qualitative observations from the owner, not controlled public tests;
+  accepted revisions changed between some drafts.
+- Owner requested an optional larger bounded automated batch workflow
+  alongside continued manual testing, and approved adding L2C ahead of
+  L3. Updated docs/lab-roadmap.md and brainstorm.md with an exact-plan
+  one-time approval, sequential durable worker with finite attempt/time
+  limits, independent repeats, cancellation/restart semantics, comparison
+  gallery, blind ratings, private reports and explicit candidate forks.
+  Suggested initial comparison: 24 independent jobs, three strategies,
+  two palette variants and four repeats, holding target/model/prompt fixed.
+- Planning only. No live batch authorized or launched here; no private
+  source, screenshots, code, tests or deployment changed. Next: implement
+  L2C1/L2C2 with mock/synthetic QA, then let the owner approve a specific
+  live plan in the Lab. L3/M3/Android remain deferred.
