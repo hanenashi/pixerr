@@ -8,12 +8,15 @@ import subprocess
 import tempfile
 import time
 
-from .engine import read_json, require
+from .engine import read_json, require, validate_workspace
 from .lab_core import SYMBOLS
+from .render import png
 
 ALLOWLIST = {"gpt-6.1-terra": ("low", "medium"), "gpt-6.2-sol": ("low", "medium")}
 DEFAULT_MODEL = "gpt-6.1-terra"
 DEFAULT_EFFORT = "medium"
+DRAFT_STRATEGIES = ("freehand", "guided", "hybrid")
+SEEDED_STRATEGIES = ("guided", "hybrid")
 DEFAULT_DIRECTION = ("Simplify characteristic shapes, exaggerate readable features where useful, "
                      "use coherent stepped silhouettes and intentional colour clusters. "
                      "Avoid isolated noise and preserve transparent breathing room.")
@@ -70,7 +73,15 @@ def catalog():
         return {"choices": [], "authenticated": False, "cli": "unavailable"}
 
 
-def build_prompt(state, direction, framing, refine, instructions=DEFAULT_DIRECTION):
+def grid_rows(grid):
+    return "\n".join("".join(SYMBOLS[index] for index in row) for row in grid)
+
+
+def build_prompt(state, direction, framing, strategy, instructions=DEFAULT_DIRECTION, seed_grid=None):
+    require(strategy in (*DRAFT_STRATEGIES, "refine"), "Invalid artist strategy")
+    require((seed_grid is not None) == (strategy in SEEDED_STRATEGIES), "Invalid baseline seed")
+    if seed_grid is not None:
+        validate_workspace({**state, "grid": seed_grid})
     palette = "\n".join(f"{SYMBOLS[i]}: #{''.join(f'{c:02x}' for c in rgba[:3])}"
                         for i, rgba in enumerate(state["palette"]))
     width, height = state["width"], state["height"]
@@ -86,11 +97,25 @@ Output version 1 and base_revision {state['revision']}, with short concrete arti
 No spaces, separators, sampling requirement, smooth strokes, or additional colours. Use deliberate pixel decisions.
 Do not call tools. Return the structured response directly.
 """
-    if refine or state["selection"] is not None or state["locked"]:
-        prompt += "\nCurrent grid:\n" + "\n".join(
-            "".join(SYMBOLS[index] for index in row) for row in state["grid"])
-    if refine:
-        prompt += "\nThe second image is the exact previous 8x preview. Inspect both images and refine."
+    if strategy == "freehand":
+        prompt += "\nDraft strategy: Freehand. Compose independently from the framed reference, starting from a blank conceptual canvas."
+    elif strategy in SEEDED_STRATEGIES:
+        prompt += ("\nDraft strategy: " + strategy.title() + ". The first image is the framed reference. "
+                   "The second image is the exact 8x offline baseline preview. The baseline is an editable "
+                   "starting hypothesis, not an accepted revision. Return the complete intended grid.")
+        if strategy == "guided":
+            prompt += (" Preserve recognizable subject position, pose, proportions and expression; "
+                       "clean colour noise and deliberately refine contours and details.")
+        else:
+            prompt += (" Treat the baseline as an underdrawing; redraw or reposition portions, "
+                       "simplify and exaggerate where useful while preserving recognizability.")
+        prompt += "\nIndexed baseline grid (top-left origin; same palette symbols as above):\n" + grid_rows(seed_grid)
+    else:
+        prompt += ("\nStrategy: Accepted-version refinement. The second image is the exact previous "
+                   "accepted 8x preview. Inspect both images and refine the accepted artwork.\n"
+                   "Current accepted grid:\n" + grid_rows(state["grid"]))
+    if strategy != "refine" and (state["selection"] is not None or state["locked"]):
+        prompt += "\nCanonical current grid for protected cells:\n" + grid_rows(state["grid"])
     if state["selection"] is not None:
         points = state["selection"]
         if points:
@@ -173,7 +198,16 @@ def execute(command, prompt, job, cancel, timeout=180, environment=None):
 
 
 def run_live(reference, state, direction, framing, model, effort, previous, cancel,
-             timeout=180, mock_provider=None, environment=None, instructions=DEFAULT_DIRECTION):
+             timeout=180, mock_provider=None, environment=None, instructions=DEFAULT_DIRECTION,
+             strategy=None, seed_grid=None, seed_preview=None):
+    strategy = strategy or ("refine" if previous is not None else "freehand")
+    prompt = build_prompt(state, direction, framing, strategy, instructions, seed_grid)
+    require((previous is not None) == (strategy == "refine"), "Invalid accepted-version input")
+    require((seed_preview is not None) == (strategy in SEEDED_STRATEGIES), "Invalid baseline preview input")
+    if previous is not None:
+        require(previous == png(state, state["grid"], 8), "Accepted preview differs")
+    if seed_preview is not None:
+        require(seed_preview == png(state, seed_grid, 8), "Baseline preview differs")
     require(effort in ALLOWLIST.get(model, ()), "unsupported model or effort")
     with tempfile.TemporaryDirectory(prefix="pixerr-artist-") as temporary:
         job = Path(temporary)
@@ -183,11 +217,13 @@ def run_live(reference, state, direction, framing, model, effort, previous, canc
         if previous is not None:
             (job / "previous.png").write_bytes(previous)
             images.append(job / "previous.png")
+        if seed_preview is not None:
+            (job / "baseline.png").write_bytes(seed_preview)
+            images.append(job / "baseline.png")
         command = restricted_command(job, model, effort, images)
         # This override is only supplied by the local credential-free test harness.
         if mock_provider:
             command.extend(["-c", 'model_provider="mock"', "-c", 'model_providers.mock.name="mock"',
                             "-c", f'model_providers.mock.base_url="{mock_provider}"',
                             "-c", 'model_providers.mock.wire_api="responses"'])
-        return execute(command, build_prompt(state, direction, framing, previous is not None, instructions),
-                       job, cancel, timeout, environment)
+        return execute(command, prompt, job, cancel, timeout, environment)

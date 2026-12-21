@@ -51,6 +51,18 @@ function jobLabel(job) {
   if (job.stale && job.status === "completed") return "stale";
   return job.status === "completed" ? "pending review" : job.status;
 }
+function strategyLabel(job) {
+  const strategy = job.strategy || (job.refine ? "refine" : "freehand");
+  return {freehand:"Freehand", guided:"Guided", hybrid:"Hybrid", refine:"Accepted refinement"}[strategy] || strategy;
+}
+function strategyCopy() {
+  const strategy = $("strategy").value;
+  return {
+    freehand:"Reference only. Compose a new pixel artwork from an independent blank starting point.",
+    guided:"Reference + exact offline baseline grid and 8× preview. Preserve readable pose and proportions, refine contours and details.",
+    hybrid:"Reference + exact offline baseline grid and 8× preview. Treat the base as an underdrawing and reshape it where useful."
+  }[strategy];
+}
 function jobUsage(job) {
   const metadata = job.metadata;
   if (!metadata) return "";
@@ -74,7 +86,7 @@ function resetSetup() {
   $("name").value = ""; $("upload").value = ""; $("upload-name").textContent = "No reference selected";
   $("upload-preview").hidden = true; $("upload-placeholder").hidden = false;
   $("upload-preview").removeAttribute("src");
-  $("setup-reference").removeAttribute("src");
+  $("setup-reference").removeAttribute("src"); $("sample-zoom").value = "fit";
   $("setup-baseline").removeAttribute("src"); $("setup-baseline").hidden = true;
   $("setup-inline-preview").hidden = true; $("setup-mini-baseline").removeAttribute("src");
   $("setup-baseline-placeholder").hidden = false;
@@ -197,18 +209,20 @@ function sizeSetupPreview() {
   const size = Number($("size").value), pixels = size * setupZoom();
   const mini = size * Math.max(1,Math.floor(96 / size));
   $("setup-mini-baseline").style.width = mini + "px"; $("setup-mini-baseline").style.height = mini + "px";
-  for (const id of ["setup-reference", "setup-baseline"]) {
-    $(id).style.width = pixels + "px"; $(id).style.height = pixels + "px";
-  }
+  const sampleSize = $("sample-zoom").value === "fit" ? pixels : Number($("sample-zoom").value);
+  $("setup-reference").style.width = sampleSize + "px"; $("setup-reference").style.height = sampleSize + "px";
+  $("setup-baseline").style.width = pixels + "px"; $("setup-baseline").style.height = pixels + "px";
 }
 function schedulePreview() {
   previewVersion++; previewReady = false; updateControls();
   clearTimeout(previewTimer);
   if (!draftId || palette.length < 4 || palette.length > 16) {
     $("setup-preview-status").textContent = "At least four unique opaque colours are needed; prior preview retained if available.";
+    $("mini-preview-status").textContent = "Prior preview — palette incomplete";
     return;
   }
   $("setup-preview-status").textContent = "Updating baseline…";
+  $("mini-preview-status").textContent = "Updating… prior preview";
   previewTimer = setTimeout(runPreview, 140);
 }
 async function runPreview() {
@@ -223,7 +237,7 @@ async function runPreview() {
       $("setup-inline-preview").hidden = false;
       $("setup-baseline").hidden = false; $("setup-baseline-placeholder").hidden = true;
       $("setup-preview-status").textContent = `${size}×${size} · ${setupZoom()}× · ${metricText(result.metrics)}`;
-      previewReady = true; sizeSetupPreview();
+      previewReady = true; $("mini-preview-status").textContent = `${size}×${size} · ready`; sizeSetupPreview();
     }
   } catch(err) {
     if (draftId === id && previewVersion === version) error(err.message);
@@ -261,6 +275,7 @@ async function setUpload(file, name) {
   updateControls();
   $("palette-status").textContent = "Normalizing reference and finding source colours…";
   $("setup-preview-status").textContent = "Updating reference…";
+  $("mini-preview-status").textContent = "Updating reference…";
   try {
     const result = await api("/api/setup", {image:await fileBase64(file), count:desiredCount});
     if (setupVersion !== version) { discardDraft(result.id); return; }
@@ -317,7 +332,8 @@ function applyExperiment(state, initial = false, newJob = false) {
     $("x0").value = "0"; $("y0").value = "0";
     $("x1").value = String(Math.floor(state.size / 2)-1); $("y1").value = $("x1").value;
     for (const id of ["x0","y0","x1","y1"]) $(id).max = state.size - 1;
-    $("direction").value = ""; $("consent").checked = false;
+    $("direction").value = ""; $("consent").checked = false; $("refine-consent").checked = false;
+    $("strategy").value = "freehand"; changeMode();
     $("include-source").checked = false; candidateUrl = ""; candidateReady = false;
     localStorage.setItem("pixerr-experiment", state.id);
   }
@@ -346,8 +362,9 @@ function renderCandidate() {
   let usage = "";
   if (job?.status === "completed") {
     url = path(`/image/candidate/8/${job.id}`);
-    title = `${job.refine ? "Refinement" : "Candidate"} · ${jobLabel(job)}`;
+    title = `${strategyLabel(job)} · ${jobLabel(job)}`;
     meta = metricText(job.metrics) + ` · ${job.changed_cells} changed` +
+      (job.inputs?.seed ? ` · seed: ${job.inputs.seed.kind}` : "") +
       (job.region ? ` · rect (${job.region[0]},${job.region[1]})–(${job.region[2]},${job.region[3]})` : "");
     notes = job.notes;
     usage = jobUsage(job);
@@ -364,7 +381,7 @@ function renderCandidate() {
   }
   $("candidate-title").textContent = title;
   $("candidate-meta").textContent = meta;
-  $("review-title").textContent = job ? `${job.mode === "mock" ? "Mock simulation" : job.model + " / " + job.effort} · ${jobLabel(job)}` : "Artist candidate";
+  $("review-title").textContent = job ? `${strategyLabel(job)} · ${job.mode === "mock" ? "Mock simulation" : job.model + " / " + job.effort} · ${jobLabel(job)}` : "Artist candidate";
   $("review-notes").textContent = notes; $("review-usage").textContent = usage;
   $("review-digest-panel").hidden = !job?.review_digest;
   $("review-digest").textContent = job?.review_digest || "";
@@ -429,11 +446,11 @@ function renderHistory() {
     const row = item("button", undefined, "history-row" + (job.id === selectedId ? " active" : ""));
     row.type = "button";
     const left = item("div");
-    left.append(item("strong", `#${index+1} ${job.refine ? "Refine" : "Draft"} · ${job.mode}`));
+    left.append(item("strong", `#${index+1} ${strategyLabel(job)} · ${job.mode}`));
     left.append(item("div", `${job.model} / ${job.effort} · base r${job.base_revision}`, "history-meta"));
     row.append(left, item("span", jobLabel(job), "badge"));
     row.addEventListener("click", () => {
-      selectedId = job.id; renderCandidate(); renderHistory(); showRating(); updateControls(); showRegion();
+      selectedId = job.id; $("consent").checked = false; $("refine-consent").checked = false; renderCandidate(); renderHistory(); showRating(); updateControls(); showRegion();
     });
     list.prepend(row);
   }
@@ -452,14 +469,21 @@ function updateControls() {
   $("regenerate").disabled = !draftId || setupLoading || suggesting;
   $("preset").disabled = !draftId || setupLoading;
   $("add-color").disabled = !draftId || palette.length >= 16 || setupLoading;
-  $("remove-color").disabled = !draftId || !locks.includes(false) || setupLoading;
+  $("remove-color").disabled = !draftId || palette.length <= 4 || !locks.includes(false) || setupLoading;
   $("unlock-all").disabled = !locks.some(Boolean) || setupLoading;
+  $("sample-target").disabled = !draftId || setupLoading || suggesting;
+  $("palette").querySelectorAll(".swatch-editor").forEach((group,index)=>{
+    group.querySelector("input").disabled = locks[index] || setupLoading;
+    group.querySelector("button").disabled = setupLoading;
+  });
   $("artist-mode").disabled = Boolean(active) || pending;
+  $("strategy").disabled = Boolean(active) || pending;
   $("model").disabled = Boolean(active) || pending; $("effort").disabled = Boolean(active) || pending;
   const configured = $("model").value && $("effort").value;
   const liveChoice = capabilities?.choices.some(choice => choice.model === $("model").value && choice.effort === $("effort").value);
-  $("generate").disabled = pending || Boolean(active) || !configured || (live && (!$("consent").checked || !capabilities?.live_enabled || !liveChoice));
-  $("refine").disabled = $("generate").disabled || !experiment?.accepted_id || selectedId !== experiment.accepted_id;
+  const unavailable = pending || Boolean(active) || !configured || (live && (!capabilities?.live_enabled || !liveChoice));
+  $("generate").disabled = unavailable || (live && !$("consent").checked);
+  $("refine").disabled = unavailable || (live && !$("refine-consent").checked) || !experiment?.accepted_id || selectedId !== experiment.accepted_id;
   $("cancel").hidden = !active;
   $("cancel").disabled = pending;
   $("accept").disabled = pending || Boolean(active) || !selectedPending() || !candidateReady;
@@ -488,8 +512,10 @@ function changeMode() {
   const live = $("artist-mode").value === "live";
   $("mode-badge").textContent = live ? "Live mode" : "Mock mode";
   $("consent-panel").hidden = !live;
-  $("consent").checked = false;
-  $("consent-text").textContent = `${$("model").value} / ${$("effort").value}. Sends the framed reference, palette, instructions and art direction to the Codex provider; refinement also sends accepted grid and preview. One bounded job, no automatic repairs. Usage may count against your plan.`;
+  $("consent").checked = false; $("refine-consent").checked = false;
+  $("strategy-description").textContent = strategyCopy();
+  const seeded = $("strategy").value !== "freehand";
+  $("consent-text").textContent = `${$("model").value} / ${$("effort").value}. Each job sends framed reference, palette, instructions and art direction to the Codex provider. ${seeded ? "The selected draft also sends the offline baseline grid and 8× preview. " : "The selected draft has no baseline seed. "}Accepted-version refinement sends that version’s grid and 8× preview. One bounded job, no automatic repairs. Usage may count against your plan.`;
   updateControls();
 }
 async function initialize() {
@@ -514,13 +540,14 @@ async function action(callback) {
 async function launch(refine) {
   await action(async () => {
     const live = $("artist-mode").value === "live";
-    if (live && !$("consent").checked) throw new Error("Explicit consent required");
+    const consent = refine ? $("refine-consent").checked : $("consent").checked;
+    if (live && !consent) throw new Error("Explicit consent required");
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
     const data = {request_id:id, mode: $("artist-mode").value, model: $("model").value,
-      effort:$("effort").value, consent:$("consent").checked, refine,
+      effort:$("effort").value, consent, refine, strategy:refine ? "refine" : $("strategy").value,
       direction:$("direction").value, base_revision:experiment.revision,
       accepted_id:refine ? selectedId : null, region:refine ? region() : null};
-    $("consent").checked = false;
+    $("consent").checked = false; $("refine-consent").checked = false;
     const result = await api(path("/jobs"), data);
     applyExperiment(result, false, true);
   });
@@ -572,11 +599,12 @@ $("unlock-all").addEventListener("click", () => {
 $("add-color").addEventListener("click", () => editColor(palette.length,$("manual-color").value));
 $("remove-color").addEventListener("click", () => {
   const index = locks.lastIndexOf(false);
-  if (index < 0) return;
+  if (index < 0 || palette.length <= 4) return;
   paletteVersion++; suggesting = false; palette.splice(index,1); locks.splice(index,1);
   setCount(Math.max(4,palette.length)); renderPalette(); schedulePreview();
 });
 $("setup-reference").addEventListener("click",sampleReference);
+$("sample-zoom").addEventListener("change",sizeSetupPreview);
 $("size").addEventListener("change", () => { sizeSetupPreview(); if (draftId) schedulePreview(); });
 window.addEventListener("resize", sizeSetupPreview);
 $("duplicate-setup").addEventListener("click", () => action(async()=>{
@@ -594,9 +622,11 @@ $("setup-form").addEventListener("submit", event => {
   });
 });
 $("zoom").addEventListener("change",updateZoom); $("grid-toggle").addEventListener("change",updateZoom);
-for (const id of ["region-enabled","x0","y0","x1","y1"]) $(id).addEventListener("input",showRegion);
+for (const id of ["region-enabled","x0","y0","x1","y1"]) $(id).addEventListener("input",()=>{ $("refine-consent").checked=false; showRegion(); updateControls(); });
+$("direction").addEventListener("input",()=>{ $("consent").checked=false; $("refine-consent").checked=false; updateControls(); });
 $("artist-mode").addEventListener("change",changeMode); $("model").addEventListener("change",populateEfforts);
-$("effort").addEventListener("change",changeMode); $("consent").addEventListener("change",updateControls);
+$("effort").addEventListener("change",changeMode); $("strategy").addEventListener("change",changeMode);
+$("consent").addEventListener("change",updateControls); $("refine-consent").addEventListener("change",updateControls);
 $("generate").addEventListener("click",()=>launch(false)); $("refine").addEventListener("click",()=>launch(true));
 $("cancel").addEventListener("click",()=>action(async()=>{const job=activeJob();if(job)applyExperiment(await api(path(`/jobs/${job.id}/cancel`),{}));}));
 $("accept").addEventListener("click",()=>action(async()=>{

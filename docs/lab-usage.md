@@ -73,15 +73,30 @@ physical-device browser interaction is left for the owner's test.
 ## Research workflow
 
 - Select an original PNG, JPEG or WebP (8 MiB, up to 4096 pixels per side);
-  use the bird example for a public-safe trial. Choose 16, 32 or 64 px
-  and edit 4–16 opaque colours. The transparent entry is fixed.
+  use the bird example for a public-safe trial. Choose 16, 32 or 64 px.
+  The Lab suggests 12 opaque colours (or your remembered count) from
+  the normalized frame and updates the offline baseline live. Adjust
+  the count from 4–16, edit colours, lock swatches and regenerate.
+  Manual colour edits lock automatically. Use the reference eyedropper
+  to replace an unlocked swatch or add a locked sample. Select 512 px
+  sample zoom and pan for detailed sampling on the phone. The transparent
+  entry is fixed. If a sparse source has fewer than four available
+  colours, add explicit manual colours until the palette is valid.
+  The M2 preset is an explicit choice; unlock swatches first.
 - Create an experiment. The server keeps the original privately and
   decodes/orients it into a 512×512 transparent padded frame with metadata
   stripped. Source and target bounds are displayed. Both baseline and
   artist use the same framed source. Settings are fixed for the
-  experiment; use New experiment for a different setup.
-- Generate a mock draft. The simulator makes deterministic palette
-  changes and exercises the exact artist-response validation path.
+  experiment; use New experiment for a different setup, or Duplicate
+  settings to reuse the framed source and recorded palette/locks in a
+  new experiment. Setup previews never create experiments or model jobs.
+- Choose Freehand (reference only), Guided (reference plus exact
+  baseline grid and 8× preview, retain recognizable pose and proportions),
+  or Hybrid (same baseline input, allow reshaping). Generate a mock draft
+  to exercise the chosen strategy without inferred art. The baseline
+  is only an input hypothesis; each response is converted to changed-cell
+  data against the current canonical revision. The simulator verifies
+  handling without artistic quality claims.
   Use the review panel to accept or reject the preview; the digest is
   visible in the review details. Change the zoom to 1× for native size
   or higher integer scales. Grid and selection overlays are UI-only.
@@ -94,7 +109,8 @@ physical-device browser interaction is left for the owner's test.
   advances from the current accepted version.
 - Choose Live only if the startup preflight passed and the installed
   CLI catalog/auth are available. Choose a supported model/effort,
-  read the intended upload warning and explicitly check one-job consent.
+  read the intended upload warning and explicitly check draft or
+  accepted-version refinement consent, as appropriate.
   Each button press starts at most one bounded Codex invocation.
   The application performs no automatic repairs or retries. Codex itself
   may perform protocol retries within that invocation; reported token
@@ -131,7 +147,7 @@ user path selection, tool endpoint or publicly bound listener. The
 private machine account and storage are trusted. This is a personal
 research prototype intended for the loopback SSH tunnel, without a
 public multi-user security model. Arbitrary rectangular canvas sizes,
-crop editing, suggested palettes, freehand drawing, cross-experiment
+crop editing, preprocessing alternatives, freehand drawing, cross-experiment
 bundle importing and persistent artist sessions remain future work.
 
 ## Verification
@@ -143,5 +159,6 @@ python3 -m pixerr.lab_preflight
 ```
 
 These commands use deterministic or loopback mock inference only. The
-public-safe [Lab demonstration](../experiments/lab-demo/README.md)
-contains a desktop and mobile screenshot plus a reviewed mock export.
+public-safe [L2 demonstration](../experiments/lab-l2/README.md) contains
+the synthetic reference, palette and strategy screenshots, equal-size
+comparison and a reviewed mock export. The original [L1 demonstration](../experiments/lab-demo/README.md) remains available.

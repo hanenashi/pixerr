@@ -425,3 +425,81 @@ as subsets rather than added to totals.
   and port; no live artist inference. Palette quality remains for
   visual evaluation, especially when dominant background colours
   compete with subtle features. Proceed to L2B before handoff.
+
+## 2026-12-21 — Lab L2B Freehand, Guided and Hybrid
+
+- Freehand receives the framed source and fixed palette, and composes
+  independently of the baseline. Guided receives the same source plus
+  the exact indexed baseline row symbols and 8× baseline PNG, with
+  direction to preserve recognizable position, pose, proportions and
+  expression while cleaning contours and colour clusters. Hybrid
+  uses that same immutable seed as an underdrawing, with permission
+  to reshape or reposition. Accepted-version refinement remains
+  separate, taking the exact current accepted grid and preview and
+  optional immutable selected region.
+- A seeded draft is still diffed against the canonical current
+  workspace and its expected revision, including when another
+  applicant has already been accepted. Baseline never enters accepted
+  history automatically. Job records/export carry explicit strategy,
+  reference SHA-256, image attachment roles, plaintext grid role,
+  seed kind/grid SHA-256/preview SHA-256, accepted revision where
+  relevant and the exact constructed prompt. Legacy jobs retain their
+  original metadata and display the existing draft/refinement
+  behavior. Existing approval receipt, grid validation, selection,
+  palette, cancellation, duplicate and stale guards remain intact.
+- The mock Freehand generates an independent geometric shape, Guided
+  changes the baseline colour indices and Hybrid simulates a one-cell
+  reshape plus colour changes. These are test simulations only. The
+  browser shows strategy and seed source, explains the sent inputs,
+  and separates one-draft vs accepted-refinement consent. Changing
+  strategy, model/effort, art direction or relevant selected inputs
+  clears consent. No model work happens until the separate explicit
+  job action.
+- Expanded the credential-free CLI preflight to 16 scripted jobs
+  (Terra low/medium and Sol low/medium against all four strategies),
+  spanning 16/32/64 and the 17-entry palette. Verified the actual
+  Responses request plaintext prompt and exact image bytes by SHA-256:
+  Freehand one image, Guided/Hybrid two with baseline as the second,
+  refinement two with accepted preview as the second. Canonical
+  revision 3 and distinct seed, selected constraints, structured
+  output and fail-closed tool host all passed. No live model allowance
+  spent in development. Startup with --enable-live reruns this mock
+  verification and the default UI still begins in mock mode.
+- `python3 -m unittest discover -s tests -v`: all 28 tests passed.
+  The three new strategy tests exercise all draft modes over
+  16/32/64, unchanged canonical state before acceptance, exact
+  seed digests and mock adapter arguments, stale proposal rejection,
+  a seeded draft against an already accepted revision, selected
+  accepted refinement, export replay evidence and mismatched preview
+  rejection before invocation. Added setup auth/Origin and private
+  source-route checks to the existing HTTP regression test.
+  `python3 scripts/m2_verify.py`, `python3 -m compileall -q pixerr scripts tests`
+  and `node --check pixerr/lab_web/app.js` passed. M2 assets byte-identical.
+- Browser plugin unavailable; reused installed Playwright Chromium in
+  an isolated QA instance at port 8797. Verified desktop 1440×1000
+  and portrait 390×844, no horizontal overflow or relevant browser
+  errors. Delayed an older source upload and palette response and
+  changed target during a delayed preview, observed latest inputs
+  win. Sampled actual normalized frame pixels at desktop fit and
+  mobile 512px zoom/pan and checked exact displayed RGB against
+  decoded frame, regenerated 12 colours preserving locked swatches,
+  verified saved preview byte equality and duplicate settings. Ran
+  mock Freehand, Guided and Hybrid on that same experiment at revision
+  zero, tested live consent controls without submitting live jobs,
+  selected and accepted Guided's reviewed digest, rejected stale
+  Hybrid, region-refined the accepted version, exported and reloaded
+  revision two. The source-inclusive export is explicitly public-safe
+  synthetic art. All four job records have matching source/seed
+  provenance. Screenshots and comparable mock previews in
+  `experiments/lab-l2/`.
+- Normal owner handoff: confirmed zero active artist jobs using status
+  counts only. Gracefully stopped and restarted the existing
+  `pixerr-lab` tmux session after successful QA. All five existing
+  saved experiment state records were byte-identical across restart;
+  no private references or screenshots were examined or copied. Lab
+  is listening on 127.0.0.1:8796 only, HTTP 200, live preflight passed,
+  and the Teneichan Termux helper verified the private tunnel ready.
+  Stopped the disposable QA instance. Restart invalidates the previous
+  browser session; the existing access token can be copied from
+  Beechan App. No new service, listener, inference, Android work
+  or L3 preprocessing. Stop for owner testing and visual comparisons.

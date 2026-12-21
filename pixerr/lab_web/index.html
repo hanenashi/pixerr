@@ -41,7 +41,7 @@
             <div id="palette" class="swatches" aria-label="Editable palette"></div>
             <div class="palette-tools"><input id="manual-color" type="color" value="#808080" aria-label="Manual colour"><button type="button" id="add-color" class="small">+ Manual</button><button type="button" id="remove-color" class="small">Remove unlocked</button></div>
             <button type="button" id="unlock-all" class="small">Unlock all swatches</button>
-            <div id="setup-inline-preview" hidden><div class="checker"><img id="setup-mini-baseline" alt="Current or previous live baseline"></div><a href="#setup-preview-content">Live comparison &amp; eyedropper</a></div>
+            <div id="setup-inline-preview" hidden><div class="checker"><img id="setup-mini-baseline" alt="Current or previous live baseline"></div><div><a href="#setup-preview-content">Live comparison &amp; eyedropper</a><small id="mini-preview-status"></small></div></div>
             <small>Transparency stays fixed. Manual edits and sampled colours lock automatically. Unlock to regenerate or remove.</small>
             <label for="framing">Framing guidance</label><select id="framing"><option value="match">Match subject size and margins</option><option value="freedom">Artistic freedom to recompose</option></select>
             <small>Fit to square with transparent padding. Both methods see the same frame.</small>
@@ -59,7 +59,7 @@
             <article class="art-card"><div class="art-window checker setup-image-window"><img id="setup-reference" alt="Normalized source for eyedropper"></div><div class="art-caption"><h2>Framed reference</h2><p id="setup-source-meta"></p></div></article>
             <article class="art-card"><div class="art-window checker setup-image-window"><img id="setup-baseline" alt="Live deterministic quantized baseline" hidden><span id="setup-baseline-placeholder">Choose a valid palette</span></div><div class="art-caption"><h2>Live baseline</h2><p id="setup-preview-status" role="status"></p></div></article>
           </div>
-          <div class="eyedropper"><label for="sample-target">Reference eyedropper</label><select id="sample-target"><option value="">Choose a sample target</option></select><p class="muted">Choose an unlocked swatch or add a colour, then tap the framed reference above.</p><p id="sample-status" class="muted" role="status"></p></div>
+          <div class="eyedropper"><label for="sample-zoom">Reference sample zoom</label><select id="sample-zoom"><option value="fit">Match baseline display</option><option value="256">256 px</option><option value="512">512 px · pan to sample</option></select><label for="sample-target">Reference eyedropper</label><select id="sample-target"><option value="">Choose a sample target</option></select><p class="muted">Choose an unlocked swatch or add a colour, then tap the framed reference above.</p><p id="sample-status" class="muted" role="status"></p></div>
         </div>
         <div id="comparison-content" hidden>
           <div class="art-panels">
@@ -73,9 +73,16 @@
           <div class="section-title"><h2>Artist</h2><span id="job-status" class="badge">Ready</span></div>
           <div class="artist-options"><label>Mode<select id="artist-mode"><option value="mock">Mock simulation</option><option value="live">Live Codex artist</option></select></label><label>Model<select id="model"></select></label><label>Reasoning<select id="effort"></select></label></div>
           <p class="muted" id="capability"></p>
+          <label for="strategy">New draft strategy</label>
+          <select id="strategy">
+            <option value="freehand">Freehand · reference only</option>
+            <option value="guided">Guided · refine baseline</option>
+            <option value="hybrid">Hybrid · reshape baseline</option>
+          </select>
+          <p id="strategy-description" class="muted"></p>
           <label for="direction">Art direction for this job</label><textarea id="direction" rows="2" maxlength="2000" placeholder="What should the artist emphasize or change?"></textarea>
           <details id="region-panel"><summary>Selected region refinement</summary><p class="muted">Inclusive coordinates, zero-based. Refinement can change only this rectangle.</p><label class="checkbox"><input id="region-enabled" type="checkbox"> Limit refinement to selection</label><div class="region-inputs"><label>Left<input id="x0" type="number" min="0" value="0"></label><label>Top<input id="y0" type="number" min="0" value="0"></label><label>Right<input id="x1" type="number" min="0" value="15"></label><label>Bottom<input id="y1" type="number" min="0" value="15"></label></div></details>
-          <div id="consent-panel" class="consent" hidden><strong>One live job</strong><p id="consent-text"></p><label class="checkbox"><input id="consent" type="checkbox"> I authorize this one Codex job.</label></div>
+          <div id="consent-panel" class="consent" hidden><strong>One live job</strong><p id="consent-text"></p><label class="checkbox"><input id="consent" type="checkbox"> Authorize one draft with the selected strategy.</label><label class="checkbox"><input id="refine-consent" type="checkbox"> Authorize one refinement of the selected accepted version.</label></div>
           <div class="artist-actions"><button id="generate" class="primary">Generate artist draft</button><button id="refine">Refine selected accepted version</button><button id="cancel" hidden>Cancel job</button></div>
           <p id="activity" role="status" class="muted"></p>
         </section>

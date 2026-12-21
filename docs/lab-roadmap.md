@@ -1,7 +1,7 @@
 # PIXERR Lab — next-pass roadmap (L2 and L3)
 
 Updated: 2026-12-21
-Status: L1 implemented (e96b383), next L2 approved for development.
+Status: L1 and L2A/L2B implemented; owner testing pending. L3 remains a proposal.
 Keep the Lab an experimental instrument rather than starting Android or
 a persistent AI service.
 

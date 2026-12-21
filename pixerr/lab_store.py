@@ -13,8 +13,8 @@ import zipfile
 from .__main__ import atomic_write
 from .engine import (ValidationError, apply, candidate, canonical, integer, new_workspace,
                      read_json, require, validate_workspace)
-from .lab_artist import (ALLOWLIST, DEFAULT_DIRECTION, DEFAULT_EFFORT, DEFAULT_MODEL,
-                         ArtistFailure, catalog, run_live)
+from .lab_artist import (ALLOWLIST, DEFAULT_DIRECTION, DRAFT_STRATEGIES, SEEDED_STRATEGIES,
+                         ArtistFailure, build_prompt, catalog, run_live)
 from .lab_core import SYMBOLS, baseline, digest, grid_metrics, make_patch, model_grid, receipt
 from .lab_setup import SetupCache, decode_upload, normalize_files, setup_workspace
 from .render import png
@@ -50,14 +50,37 @@ def scoped_workspace(state, region):
     return workspace
 
 
-def mock_artist(state, baseline_grid, refine, cancel):
+def mock_artist(state, seed_grid, refine, cancel, strategy="freehand"):
     """Deterministic simulation, not an aesthetic model."""
     if cancel.wait(0.45):
         raise ArtistFailure("Cancelled")
-    grid = copy.deepcopy(state["grid"] if refine else baseline_grid)
+    size = state["width"]
+    if refine:
+        grid = copy.deepcopy(state["grid"])
+    elif strategy in SEEDED_STRATEGIES:
+        require(seed_grid is not None, "Missing mock seed")
+        grid = copy.deepcopy(seed_grid)
+        if strategy == "hybrid":
+            # Move the seed one cell as a simple deterministic reshaping simulation.
+            grid = [[0] + row[:-1] for row in grid]
+    else:
+        require(seed_grid is None, "Freehand mock must not receive baseline")
+        # An independent synthetic shape, intentionally not an inferred likeness.
+        grid = []
+        radius = size * 0.7
+        for y in range(size):
+            row = []
+            for x in range(size):
+                distance = (2*x-size+1)**2 + (2*y-size+1)**2
+                if distance >= radius**2:
+                    row.append(0)
+                elif distance >= (radius-4)**2:
+                    row.append(1)
+                else:
+                    row.append(2 if x < size//2 else 3)
+            grid.append(row)
     selected = None if state["selection"] is None else {tuple(p) for p in state["selection"]}
     locked = {tuple(p) for p in state["locked"]}
-    size = state["width"]
     for y in range(size):
         for x in range(size):
             point = (x, y)
@@ -66,15 +89,26 @@ def mock_artist(state, baseline_grid, refine, cancel):
                 continue
             if refine and (x + y) % 7 == 0 and grid[y][x]:
                 grid[y][x] = grid[y][x] % (len(state["palette"]) - 1) + 1
-            elif not refine and grid[y][x] and (x + y) % 9 == 0:
+            elif strategy in SEEDED_STRATEGIES and grid[y][x] and (x + y) % 9 == 0:
                 grid[y][x] = grid[y][x] % (len(state["palette"]) - 1) + 1
     if grid == state["grid"]:
         for y in range(size):
             for x in range(size):
                 if (x, y) not in locked and (selected is None or (x, y) in selected):
                     grid[y][x] = (grid[y][x] + 1) % len(state["palette"])
-                    return response_for_grid(grid, state), {"elapsed_seconds": 0.45, "usage": None}
-    return response_for_grid(grid, state), {"elapsed_seconds": 0.45, "usage": None}
+                    return mock_response(grid, state, strategy), {"elapsed_seconds": 0.45, "usage": None}
+    return mock_response(grid, state, strategy), {"elapsed_seconds": 0.45, "usage": None}
+
+
+def mock_response(grid, state, strategy):
+    response = response_for_grid(grid, state)
+    response["artistic_notes"] = {
+        "freehand": "Mock-only independent geometric shape. No baseline seed.",
+        "guided": "Mock-only palette changes over the supplied baseline grid.",
+        "hybrid": "Mock-only one-cell reshaping and palette changes over the supplied baseline.",
+        "refine": "Mock-only palette changes inside the permitted accepted-grid region.",
+    }[strategy]
+    return response
 
 
 def response_for_grid(grid, state):
@@ -199,7 +233,7 @@ class LabStore:
             workspace = state["workspace"]
             result = self.setup.add(len(workspace["palette"]) - 1, existing=self.directory(experiment),
                                     source=state["source"])
-            return result | {"name": state["name"] + " (copy)", "size": workspace["width"],
+            return result | {"name": state["name"][:73] + " (copy)", "size": workspace["width"],
                              "palette": workspace["palette"],
                              "palette_locks": state.get("palette_locks", [False] * (len(workspace["palette"]) - 1)),
                              "framing": state["framing"], "instructions": state["instructions"]}
@@ -219,7 +253,7 @@ class LabStore:
         jobs = []
         for job in state["jobs"]:
             public = {key: value for key, value in job.items()
-                      if key not in ("proposal", "review", "request_id")}
+                      if key not in ("proposal", "review", "request_id", "input_prompt")}
             public["stale"] = job["base_revision"] != workspace["revision"] and job.get("decision") is None
             jobs.append(public)
         return {key: state[key] for key in ("id", "name", "created", "source", "framing",
@@ -257,6 +291,9 @@ class LabStore:
                 require(data.get("consent") is True, "Explicit live-job consent required")
             refine = data.get("refine")
             require(type(refine) is bool, "Invalid job kind")
+            strategy = data.get("strategy", "refine" if refine else "freehand")
+            require(strategy == "refine" if refine else strategy in DRAFT_STRATEGIES,
+                    "Invalid draft strategy or refinement input")
             revision = state["workspace"]["revision"]
             require(integer(data.get("base_revision"), 0, 2**63 - 1) and
                     data["base_revision"] == revision, "Stale experiment revision")
@@ -266,8 +303,28 @@ class LabStore:
             require(region is None or refine, "Selection is available for refinement")
             snapshot = scoped_workspace(state, region)
             direction = text_field(data.get("direction", ""), 2000, "art direction")
+            seed_grid = snapshot["grid"] if refine else state["baseline"] if strategy in SEEDED_STRATEGIES else None
+            seed_preview = None
+            seed = None
+            images = ["framed_reference"]
+            grid_input = None
+            if seed_grid is not None:
+                validate_workspace({**snapshot, "grid": seed_grid})
+                seed_preview = png(snapshot, seed_grid, 8)
+                kind = "accepted" if refine else "baseline"
+                images.append(kind + "_preview")
+                grid_input = kind + "_grid"
+                seed = {"kind": kind, "grid_sha256": digest(canonical(seed_grid).encode()),
+                        "preview_sha256": digest(seed_preview), "scale": 8}
+                if refine:
+                    seed["revision"] = revision
+            inputs = {"reference_sha256": digest(self.safe_file(experiment, "source.png").read_bytes()),
+                      "image_attachments": images, "grid_input": grid_input, "seed": seed}
+            prompt = build_prompt(snapshot, direction, state["framing"], strategy, state["instructions"],
+                                  seed_grid if strategy in SEEDED_STRATEGIES else None)
             job = {"id": identifier(), "request_id": request_id, "mode": mode, "model": model,
                    "effort": effort, "refine": refine, "region": region, "direction": direction,
+                   "strategy": strategy, "inputs": inputs, "input_prompt": prompt,
                    "base_revision": revision, "status": "queued", "decision": None,
                    "created": time.time(), "error": None, "consent": mode == "live"}
             state["jobs"].append(job)
@@ -275,7 +332,7 @@ class LabStore:
             cancel = threading.Event()
             self.active = (experiment, job["id"], cancel)
             thread = threading.Thread(target=self.run_job, args=(experiment, copy.deepcopy(job),
-                                       snapshot, state["baseline"], state["framing"], state["instructions"], cancel),
+                                       snapshot, seed_grid, seed_preview, state["framing"], state["instructions"], cancel),
                                       daemon=True)
             self.threads.add(thread)
             try:
@@ -287,7 +344,7 @@ class LabStore:
                 self.save(state)
             return self.view(state)
 
-    def run_job(self, experiment, job, snapshot, base_grid, framing, instructions, cancel):
+    def run_job(self, experiment, job, snapshot, seed_grid, seed_preview, framing, instructions, cancel):
         started = time.monotonic()
         metadata = None
         try:
@@ -298,13 +355,19 @@ class LabStore:
                     return
                 current.update(status="running", started=time.time())
                 self.save(state)
+            strategy = job["strategy"]
+            reference = self.safe_file(experiment, "source.png")
+            require(digest(reference.read_bytes()) == job["inputs"]["reference_sha256"],
+                    "Framed reference differs from job input")
             if job["mode"] == "mock":
-                response, metadata = self.mock_runner(snapshot, base_grid, job["refine"], cancel)
+                response, metadata = self.mock_runner(snapshot, seed_grid, job["refine"], cancel, strategy=strategy)
             else:
-                previous = png(snapshot, snapshot["grid"], 8) if job["refine"] else None
-                response, metadata = self.live_runner(self.safe_file(experiment, "source.png"), snapshot,
-                    job["direction"], framing, job["model"], job["effort"], previous, cancel,
-                    timeout=self.timeout, instructions=instructions)
+                response, metadata = self.live_runner(reference, snapshot,
+                    job["direction"], framing, job["model"], job["effort"],
+                    seed_preview if job["refine"] else None, cancel, timeout=self.timeout,
+                    instructions=instructions, strategy=strategy,
+                    seed_grid=seed_grid if strategy in SEEDED_STRATEGIES else None,
+                    seed_preview=seed_preview if strategy in SEEDED_STRATEGIES else None)
             grid = model_grid(response, snapshot)
             proposal = make_patch(snapshot, grid)
             validated = candidate(snapshot, proposal)

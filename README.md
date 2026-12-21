@@ -8,7 +8,7 @@ an AI artist must work within a real, fixed pixel grid and a controlled
 palette, rather than generate a smooth image that merely looks pixelated.
 
 **Status:** M0/M1 implemented and M2 bounded artist experiment completed.
-M2.5 PIXERR Lab L1 is implemented and owner testing is underway. Next: L2 live palette and baseline-seeded artist modes.
+PIXERR Lab L2A/L2B are implemented and ready for owner testing. L3 remains a research proposal.
 
 - [Brainstorm and battle plan](brainstorm.md): product idea, architecture,
   experiments, milestones and acceptance checks.
@@ -26,7 +26,9 @@ TRACERR native Android components without changing TRACERR itself.
 
 ## PIXERR Lab
 
-![Desktop mock experiment](experiments/lab-demo/desktop.png)
+![L2 synthetic source and mock strategy comparison](experiments/lab-l2/comparison.png)
+
+[Source-palette and seeded-strategy demonstration](experiments/lab-l2/README.md).
 
 Start on Beechan with `python3 -m pixerr.lab`. The server binds to loopback
 port 8796 and starts in mock mode. See the [Lab usage and Teneichan access guide](docs/lab-usage.md)

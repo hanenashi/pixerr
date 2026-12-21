@@ -155,7 +155,7 @@ class StoreTests(unittest.TestCase):
             self.approve(state["id"], two)
         self.store.decide(state["id"], two["id"], False, {})
         prior = copy.deepcopy(self.store.load(state["id"])["workspace"])
-        def malicious(workspace, baseline, refine, cancel):
+        def malicious(workspace, baseline, refine, cancel, strategy=None):
             grid = copy.deepcopy(workspace["grid"])
             grid[0][0] = (grid[0][0] + 1) % len(workspace["palette"])
             return response_for_grid(grid, workspace), {"usage": None}
@@ -258,6 +258,21 @@ class StoreTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             self.assertNotIn("source.png", archive.namelist())
         self.assertEqual(request("GET", "/api/experiments/../image/source/1", cookie=cookie)[0], 400)
+        upload = {"count": 12, "image": base64.b64encode(source_png()).decode()}
+        self.assertEqual(request("POST", "/api/setup", upload)[0], 401)
+        self.assertEqual(request("POST", "/api/setup", upload, cookie=cookie,
+                                 other_origin="http://evil.example")[0], 403)
+        before = len(self.store.list())
+        status, _, raw = request("POST", "/api/setup", upload, cookie=cookie)
+        self.assertEqual(status, 201)
+        setup_id = json.loads(raw)["id"]
+        self.assertEqual(len(self.store.list()), before)
+        self.assertEqual(request("GET", f"/api/setup/{setup_id}/source")[0], 401)
+        self.assertEqual(request("GET", f"/api/setup/{setup_id}/source", cookie=cookie)[0], 200)
+        self.assertEqual(request("POST", f"/api/setup/{setup_id}/suggest",
+                                 {"count": 4, "locks": [PALETTE[1]] * 2}, cookie=cookie)[0], 400)
+        self.assertEqual(request("POST", f"/api/setup/{setup_id}/discard", {}, cookie=cookie)[0], 200)
+        self.assertEqual(request("GET", f"/api/setup/{setup_id}/source", cookie=cookie)[0], 400)
 
 
 class ArtistProcessTests(unittest.TestCase):

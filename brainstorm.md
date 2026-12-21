@@ -1,7 +1,7 @@
 # PIXERR — brainstorm and battle plan
 
 Updated: 2026-12-21 (JST)
-Status: M0–M2 implemented; M2.5 Lab L1 implemented, owner testing pending.
+Status: M0–M2 implemented; Lab L1 and L2A/L2B implemented, owner testing pending.
 
 ## 1. Why PIXERR exists
 
@@ -256,7 +256,7 @@ more canvas area than its baseline. Treat artistic freedom and comparable
 framing as separately selectable experimental conditions rather than
 silently advantaging one method.
 
-### M2.6 — PIXERR Lab L2, palette and seeded artist (next development task)
+### M2.6 — PIXERR Lab L2, palette and seeded artist (implemented)
 
 See [Lab improvement roadmap](docs/lab-roadmap.md). Real owner testing
 showed that the existing source-independent palette can impair arbitrary
@@ -304,7 +304,7 @@ Do not dilute the initial discovery question with feature checklists.
 M0–M2 are implemented; one reference demonstrates technical feasibility,
 not generalized quality or artistic superiority. M2.5 (PIXERR Lab) now provides the mock/fixture workflow, explicit per-run
 inference consent and reviewed acceptance. See [Lab usage](docs/lab-usage.md).
-Owner testing began successfully. L2A/L2B are the next scoped development task; L3 remains a research proposal.
+L2A/L2B are implemented and ready for the next owner testing round; L3 remains a research proposal.
 M3, Android development and autonomous iterations are still separate.
 
 Development and runtime artist budgets are distinct. Use Tokebako for
