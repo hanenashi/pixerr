@@ -119,7 +119,7 @@ def response_for_grid(grid, state):
 
 class LabStore:
     def __init__(self, root, enable_live=False, verified_choices=None, live_runner=run_live,
-                 timeout=180, mock_runner=mock_artist):
+                 timeout=180, mock_runner=mock_artist, batch_cap=64):
         self.root = Path(root).resolve()
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.root.chmod(0o700)
@@ -153,6 +153,9 @@ class LabStore:
                         changed = True
                 if changed:
                     self.save(state)
+
+        from .lab_batch import BatchLab
+        self.batches = BatchLab(self, batch_cap)
 
     def close(self):
         with self.lock:

@@ -162,7 +162,7 @@ class LabHandler(BaseHTTPRequestHandler):
             self.reply(200, {"live_enabled": store.live_enabled, "authenticated": store.capabilities["authenticated"],
                              "cli": store.capabilities["cli"], "choices": store.choices,
                              "default_model": DEFAULT_MODEL, "default_effort": DEFAULT_EFFORT,
-                             "default_direction": DEFAULT_DIRECTION})
+                             "default_direction": DEFAULT_DIRECTION, "batch_cap": store.batches.cap})
             return
         if not mutate and route == "/api/fixture":
             self.reply(200, (ROOT / "experiments/m2/reference.png").read_bytes(), "image/png")
@@ -191,6 +191,34 @@ class LabHandler(BaseHTTPRequestHandler):
                     self.error(404, "Unknown setup action")
             else:
                 self.error(404, "Unknown setup action")
+            return
+        if route == "/api/batches":
+            self.reply(201 if mutate else 200,
+                       store.batches.create(self.body(), self.server.session) if mutate else store.batches.list())
+            return
+        if mutate and route == "/api/batches/suggest":
+            self.reply(200, store.batches.source_suggestion(self.body().get("source_experiment")))
+            return
+        batch_parts = route.strip("/").split("/")
+        if len(batch_parts) >= 3 and batch_parts[:2] == ["api", "batches"]:
+            batch_id, tail = batch_parts[2], batch_parts[3:]
+            batch = store.batches
+            session = self.server.session
+            if not mutate and not tail:
+                self.reply(200, batch.get(batch_id, session))
+            elif mutate and tail == ["launch"]:
+                self.reply(202, batch.launch(batch_id, self.body(), session))
+            elif mutate and tail == ["cancel"]:
+                self.body()
+                self.reply(200, batch.cancel(batch_id, session))
+            elif mutate and tail == ["approval"]:
+                self.body()
+                self.reply(200, batch.refresh_approval(batch_id, session))
+            elif mutate and tail == ["resume"]:
+                self.body()
+                self.reply(201, batch.resume(batch_id, session))
+            else:
+                self.error(404, "Unknown batch endpoint")
             return
         if route == "/api/experiments":
             self.reply(201 if mutate else 200, store.create(self.body()) if mutate else store.list())
@@ -239,6 +267,7 @@ def main():
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--storage", type=Path, default=ROOT / "runs/lab")
     parser.add_argument("--enable-live", action="store_true", help="Allow individually consented live jobs after mock preflight")
+    parser.add_argument("--batch-cap", type=int, default=64, choices=range(1,65), help="Maximum batch attempts (1–64)")
     parser.add_argument("--show-token", action="store_true", help="Show access token in your private terminal")
     args = parser.parse_args()
     root = args.storage.resolve()
@@ -257,7 +286,7 @@ def main():
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGHUP, stop)
-    store = LabStore(root, enable_live=args.enable_live, verified_choices=verified)
+    store = LabStore(root, enable_live=args.enable_live, verified_choices=verified, batch_cap=args.batch_cap)
     server = None
     try:
         server = LabServer(args.port, store, token_file(root, create=True))

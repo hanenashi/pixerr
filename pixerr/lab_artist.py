@@ -129,7 +129,9 @@ Do not call tools. Return the structured response directly.
 
 
 class ArtistFailure(Exception):
-    pass
+    def __init__(self, message, kind="provider"):
+        super().__init__(message)
+        self.kind = kind
 
 
 def terminate(process):
@@ -148,7 +150,7 @@ def execute(command, prompt, job, cancel, timeout=180, environment=None):
     start = time.monotonic()
     require(1 <= timeout <= 180, "invalid job timeout")
     if cancel.is_set():
-        raise ArtistFailure("Cancelled")
+        raise ArtistFailure("Cancelled", kind="cancelled")
     with tempfile.TemporaryFile(mode="w+") as events, tempfile.TemporaryFile(mode="w+") as errors:
         process = subprocess.Popen(command + ["-"], stdin=subprocess.PIPE, stdout=events,
                                    stderr=errors, text=True, cwd=job, env=environment,
@@ -157,16 +159,16 @@ def execute(command, prompt, job, cancel, timeout=180, environment=None):
             first = True
             while True:
                 if cancel.is_set():
-                    raise ArtistFailure("Cancelled")
+                    raise ArtistFailure("Cancelled", kind="cancelled")
                 if time.monotonic() - start >= timeout:
-                    raise ArtistFailure("Job timed out")
+                    raise ArtistFailure("Job timed out", kind="timeout")
                 try:
                     process.communicate(prompt if first else None, timeout=0.15)
                     break
                 except subprocess.TimeoutExpired:
                     first = False
             if cancel.is_set():
-                raise ArtistFailure("Cancelled")
+                raise ArtistFailure("Cancelled", kind="cancelled")
         finally:
             if process.poll() is None:
                 terminate(process)
@@ -188,11 +190,11 @@ def execute(command, prompt, job, cancel, timeout=180, environment=None):
         if process.returncode != 0 or not completed or tool_events or not (job / "response.json").is_file():
             raise ArtistFailure("Artist did not complete a safe structured response")
         if (job / "response.json").stat().st_size > 128 * 1024:
-            raise ArtistFailure("Artist response too large")
+            raise ArtistFailure("Artist response too large", kind="invalid")
         try:
             response = read_json(job / "response.json")
         except ValueError as exc:
-            raise ArtistFailure("Invalid artist response JSON") from exc
+            raise ArtistFailure("Invalid artist response JSON", kind="invalid") from exc
         return response, {"elapsed_seconds": round(time.monotonic() - start, 2),
                           "usage": usage, "tool_events": tool_events}
 

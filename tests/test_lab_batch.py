@@ -1,0 +1,184 @@
+"""Synthetic batch acceptance and accounting regressions; no real inference."""
+import copy
+from pathlib import Path
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+from pixerr.engine import ValidationError, canonical, candidate
+from pixerr.lab_artist import ArtistFailure
+from pixerr.lab_core import digest
+from pixerr.lab_store import LabStore, mock_artist, response_for_grid
+from pixerr.render import png
+
+ROOT = Path(__file__).resolve().parents[1]
+CAPABILITIES = {"choices": [{"model":"gpt-6.2-sol","effort":"medium"}],
+                "authenticated":True,"cli":"test"}
+SESSION = "synthetic-test-login"
+
+
+class BatchTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.catalog = patch("pixerr.lab_store.catalog", return_value=CAPABILITIES)
+        self.catalog.start()
+        self.addCleanup(self.catalog.stop)
+        self.calls = []
+        self.store = LabStore(self.directory.name, mock_runner=self.mock)
+        self.addCleanup(lambda: self.store.close())
+        draft = self.store.setup.add(12, raw=(ROOT/"experiments/lab-l2/reference.png").read_bytes())
+        self.source = self.store.create({"source_id":draft["id"],"name":"Synthetic","size":32,
+                                         "palette":draft["palette"],"framing":"match"})
+        self.original = self.store.safe_file(self.source["id"],"state.json").read_bytes()
+        retro = __import__("json").loads((ROOT/"experiments/m2/settings.json").read_text())["palette"]
+        self.options = {"name":"Starter","source_experiment":self.source["id"],"mode":"mock",
+                        "sizes":[32],"strategies":["freehand","guided","hybrid"],
+                        "palettes":[{"name":"Source","palette":draft["palette"],"locks":[False]*12,
+                                     "provenance":"source-derived"},
+                                    {"name":"M2","palette":retro,"locks":[False]*12,"provenance":"explicit preset"}],
+                        "models":[{"model":"gpt-6.2-sol","effort":"medium"}],
+                        "prompts":["Same direction"],"repeats":4,"timeout":10,"deadline":120}
+
+    def mock(self, state, seed, refine, cancel, strategy):
+        self.calls.append((copy.deepcopy(state),copy.deepcopy(seed),strategy))
+        return mock_artist(state, seed, refine, cancel, strategy)
+
+    def create(self, **kwargs):
+        data=copy.deepcopy(self.options)
+        data.update(kwargs)
+        return self.store.batches.create(data, SESSION)
+
+    def launch(self, record, session=SESSION, **kwargs):
+        approval={"digest":record["plan_digest"],"nonce":record["approval_nonce"],"consent":True}
+        approval.update(kwargs)
+        return self.store.batches.launch(record["id"],approval,session)
+
+    def wait(self, batch_id, timeout=30):
+        deadline=time.monotonic()+timeout
+        while self.store.active and time.monotonic()<deadline:
+            time.sleep(.03)
+        self.assertIsNone(self.store.active)
+        return self.store.batches.load(batch_id)
+
+    def assert_source_unchanged(self):
+        self.assertEqual(self.store.safe_file(self.source["id"],"state.json").read_bytes(),self.original)
+
+    def test_full_starter_24_sequential_independent_exact_pixels(self):
+        record=self.create()
+        self.assertEqual(record["counts"]["total"],24)
+        self.assertEqual(len(self.calls),0)
+        self.launch(record)
+        with self.assertRaises(ValidationError):
+            self.launch(record)
+        saved=self.wait(record["id"])
+        self.assertEqual(saved["status"],"completed")
+        self.assertEqual(len(self.calls),24)
+        self.assertEqual(sum(a["status"]=="succeeded" for a in saved["attempts"]),24)
+        for run,attempt,call in zip(saved["plan"]["runs"],saved["attempts"],self.calls):
+            condition=saved["plan"]["conditions"][run["condition"]]
+            state,seed,strategy=call
+            self.assertEqual(state["revision"],0)
+            self.assertTrue(all(not any(row) for row in state["grid"]))
+            self.assertEqual(state["palette"],condition["palette"])
+            self.assertEqual(strategy,run["strategy"])
+            self.assertEqual(seed,None if strategy=="freehand" else condition["baseline"])
+            self.assertEqual(attempt["grid"],candidate(state,attempt["proposal"]))
+            self.assertEqual(self.store.batches.file(saved["id"],run["id"]+"-1.png").read_bytes(),png(state,attempt["grid"]))
+            self.assertEqual(self.store.batches.file(saved["id"],run["id"]+"-8.png").read_bytes(),png(state,attempt["grid"],8))
+            self.assertEqual(attempt["review_digest"],digest(canonical(attempt["review"]).encode()))
+            self.assertIsNotNone(attempt["started"])
+        self.assert_source_unchanged()
+        self.assertEqual(len(self.store.list()),1)
+
+    def test_consent_binding_tamper_and_cap(self):
+        record=self.create(repeats=1)
+        for overrides in ({"digest":"bad"},{"nonce":"bad"},{"mode":"live"}):
+            with self.assertRaises(ValidationError):self.launch(record,**overrides)
+        with self.assertRaises(ValidationError):self.launch(record,session="different")
+        path=self.store.batches.file(record["id"],"baseline-0-8.png")
+        original=path.read_bytes()
+        path.write_bytes(original+b"tamper")
+        with self.assertRaises(ValidationError):self.launch(record)
+        path.write_bytes(original)
+        with self.assertRaises(ValidationError):self.create(repeats=64)
+        self.assertFalse(self.store.batches.load(record["id"])["approval"]["consumed"])
+        fresh=self.store.batches.refresh_approval(record["id"],"new-login")
+        with self.assertRaises(ValidationError):self.launch(record)
+        self.assertNotEqual(fresh["approval_nonce"],record["approval_nonce"])
+        self.assertEqual(fresh["plan_digest"],record["plan_digest"])
+        self.assertEqual(len(self.calls),0)
+
+    def test_live_fake_validation_timeout_provider_failure_and_slot(self):
+        self.store.live_enabled=True
+        self.store.choices=CAPABILITIES["choices"]
+        invocations=[]
+        entered=threading.Event()
+        proceed=threading.Event()
+        def fake(reference,state,direction,framing,model,effort,previous,cancel,**kwargs):
+            invocations.append((state,kwargs))
+            if len(invocations)==1:
+                entered.set()
+                proceed.wait(4)
+                grid=response_for_grid([[1]*32 for _ in range(32)],state)
+                grid["rows"][0]="Z"*32
+                return grid,{"usage":None}
+            if len(invocations)==2:
+                raise ArtistFailure("Job timed out",kind="timeout")
+            raise ArtistFailure("Provider refused",kind="provider")
+        self.store.live_runner=fake
+        record=self.create(mode="live",repeats=1)
+        with self.assertRaises(ValidationError):self.launch(record,consent=False)
+        self.launch(record)
+        self.assertTrue(entered.wait(3))
+        with self.assertRaises(ValidationError):
+            self.store.start(self.source["id"],{"request_id":"a"*32})
+        proceed.set()
+        saved=self.wait(record["id"])
+        self.assertEqual(len(invocations),3)
+        self.assertEqual(saved["status"],"halted")
+        self.assertEqual([a["failure_kind"] for a in saved["attempts"][:3]],["invalid","timeout","provider"])
+        self.assertEqual(sum(a.get("started") is not None for a in saved["attempts"]),3)
+        self.assertEqual(sum(a["status"]=="cancelled" for a in saved["attempts"]),3)
+        self.assert_source_unchanged()
+
+    def test_cancel_restart_and_remaining_reapproval(self):
+        record=self.create(repeats=1)
+        # Simulate an abrupt process loss after durable dispatch, without replaying it.
+        saved=self.store.batches.load(record["id"])
+        saved["status"]="running"
+        for a in saved["attempts"]:a["status"]="queued"
+        saved["attempts"][0].update(status="running",started=time.time())
+        saved["approval"]["consumed"]=True
+        self.store.batches.save(saved)
+        self.store.close()
+        self.store=LabStore(self.directory.name,mock_runner=self.mock)
+        interrupted=self.store.batches.get(record["id"],SESSION)
+        self.assertEqual(interrupted["status"],"interrupted")
+        self.assertEqual(interrupted["counts"]["started"],1)
+        self.assertEqual(interrupted["counts"]["unknown"],1)
+        self.assertEqual(len(self.calls),0)
+        child=self.store.batches.resume(record["id"],SESSION)
+        self.assertEqual(child["counts"]["total"],5)
+        self.assertEqual(child["plan"]["resumed_from"]["unknown"],1)
+        self.assertEqual(child["id"],self.store.batches.resume(record["id"],SESSION)["id"])
+        self.assertNotIn(saved["attempts"][0]["id"],[r["parent_attempt_id"] for r in child["plan"]["runs"]])
+        entered=threading.Event()
+        def blocked(state,seed,refine,cancel,strategy):
+            entered.set()
+            cancel.wait(5)
+            raise ArtistFailure("Cancelled",kind="cancelled")
+        self.store.mock_runner=blocked
+        self.launch(child)
+        self.assertTrue(entered.wait(3))
+        self.store.batches.cancel(child["id"],SESSION)
+        finished=self.wait(child["id"])
+        self.assertEqual(finished["status"],"cancelled")
+        self.assertEqual(sum(a.get("started") is not None for a in finished["attempts"]),1)
+        self.assert_source_unchanged()
+
+
+if __name__ == "__main__":
+    unittest.main()
