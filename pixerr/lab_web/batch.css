@@ -32,3 +32,15 @@
 #batch-lab .batch-card { max-width: 100%; }
 #batch-lab .batch-actions button { white-space: normal; }
 #batch-lab .batch-axes select { width: 100%; }
+.batch-gallery {grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}
+.batch-card {padding:5px;gap:3px}
+.batch-card .batch-art {min-height:0;padding:0;justify-content:center;background-size:8px 8px}
+.batch-card strong,.batch-card small {font-size:.79rem;line-height:1.15}
+.batch-art {min-height:0;justify-content:safe center;}
+.batch-compare .batch-art {min-height:0;max-height:360px}
+.batch-art[data-backdrop="Light"],#comparison-content[data-backdrop="Light"] .checker {background:#f7f5ef}
+.batch-art[data-backdrop="Dark"],#comparison-content[data-backdrop="Dark"] .checker {background:#25282c}
+#batch-review {scroll-margin-top:12px}
+#batch-plan-palettes {display:flex;flex-wrap:wrap;gap:6px}
+#batch-plan-palettes .batch-palette {flex:1 1 150px}
+@media(max-width:700px){.batch-gallery{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.batch-compare{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}.batch-compare h3{font-size:.95rem}}

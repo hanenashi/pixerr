@@ -175,6 +175,18 @@ class StoreTests(unittest.TestCase):
                 if not (10 <= x <= 21 and 8 <= y <= 23):
                     self.assertEqual(prior["grid"][y][x], current["grid"][y][x])
         self.assertIsNone(current["selection"])
+        before=self.store.safe_file(state["id"],"state.json").read_bytes()
+        with self.assertRaises(ValidationError):
+            self.store.fork_candidate(state["id"],two["id"],{"digest":"wrong"})
+        fork=self.store.fork_candidate(state["id"],two["id"],{"digest":two["review_digest"]})
+        self.assertEqual(fork["parent"]["attempt_id"],two["id"])
+        self.assertEqual(self.store.image(fork["id"],"accepted",1),
+                         self.store.image(state["id"],"candidate",1,two["id"]))
+        self.assertEqual(self.store.safe_file(state["id"],"state.json").read_bytes(),before)
+        from scripts.verify_review_zip import verify
+        path=Path(self.temp.name)/"manual-review.zip"
+        path.write_bytes(self.store.export(state["id"]))
+        self.assertEqual(verify(path)[0],len(refined["jobs"]))
 
     def test_duplicate_cancel_restart_and_live_consent(self):
         state = self.create()

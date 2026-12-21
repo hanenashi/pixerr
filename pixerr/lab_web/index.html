@@ -13,7 +13,7 @@
 <header class="topbar">
   <div class="brand"><span class="pixel-logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><strong>PIXERR Lab</strong></div>
   <span id="mode-badge" class="badge">Private workspace</span>
-  <div class="top-end"><label for="experiment-list" class="sr-only">Saved experiments</label><select id="experiment-list" hidden><option value="">Saved experiments</option></select><button id="new-experiment" hidden>New experiment</button><button id="batch-toggle" hidden>Batch Lab</button><button id="logout" hidden>Lock</button></div>
+  <div class="top-end"><label for="experiment-list" class="sr-only">Saved experiments</label><select id="experiment-list" hidden><option value="">Saved experiments</option></select><button id="new-experiment" hidden>Create</button><button id="refine-path" hidden>Refine</button><button id="batch-toggle" hidden>Lab</button><button id="logout" hidden>Lock</button></div>
 </header>
 <main>
   <section id="login-panel" class="panel login-panel">
@@ -35,26 +35,28 @@
               <div><span id="upload-name">No reference selected</span><small>Up to 8 MiB · 4096 px per side</small></div>
             </div>
             <input id="upload" type="file" accept="image/png,image/jpeg,image/webp">
-            <button type="button" id="demo">Use bird example</button>
+            <button type="button" id="demo">Use bird example</button><details id="reuse-panel"><summary>Reuse saved reference</summary><label>Saved experiment<select id="reuse-source"><option value="">Choose saved experiment</option></select></label><button type="button" id="reuse-reference">Reuse settings and reference</button></details>
+            <label>Artwork profile<select id="profile"><option value="custom">Custom / neutral</option><option value="character">Character portrait</option><option value="faithful">Faithful portrait</option><option value="sprite">Sprite / icon</option><option value="retro">Retro illustration</option><option value="scene">Landscape / scene</option></select></label>
+            <p id="profile-intent" class="muted"></p><button type="button" id="profile-reset">Reset to profile</button>
             <label for="size">Target size</label><select id="size"><option value="16">16 × 16</option><option value="32" selected>32 × 32</option><option value="64">64 × 64</option></select>
-            <div class="label-row"><label for="color-count">Source palette</label><button id="preset" type="button" class="small">M2 preset</button></div>
+            <label>Art direction (editable)<textarea id="instructions" rows="2" maxlength="2000"></textarea></label><details id="setup-advanced"><summary>Advanced setup · palette, framing, strategy</summary><div class="label-row"><label for="color-count">Source palette</label><button id="preset" type="button" class="small">M2 preset</button></div>
             <div class="palette-tools"><select id="color-count" aria-label="Opaque colour count"></select><button type="button" id="regenerate" class="small">Regenerate</button></div>
             <p id="palette-status" class="muted" role="status">Load a reference for source-derived colours.</p>
             <div id="palette" class="swatches" aria-label="Editable palette"></div>
             <div class="palette-tools"><input id="manual-color" type="color" value="#808080" aria-label="Manual colour"><button type="button" id="add-color" class="small">+ Manual</button><button type="button" id="remove-color" class="small">Remove unlocked</button></div>
             <button type="button" id="unlock-all" class="small">Unlock all swatches</button>
-            <div id="setup-inline-preview" hidden><div class="checker"><img id="setup-mini-baseline" alt="Current or previous live baseline"></div><div><a href="#setup-preview-content">Live comparison &amp; eyedropper</a><small id="mini-preview-status"></small></div></div>
+            </details><div id="setup-inline-preview" hidden><div class="checker"><img id="setup-mini-baseline" alt="Current or previous live baseline"></div><div><a href="#setup-preview-content">Live comparison &amp; eyedropper</a><small id="mini-preview-status"></small></div></div>
             <small>Transparency stays fixed. Manual edits and sampled colours lock automatically. Unlock to regenerate or remove.</small>
-            <label for="framing">Framing guidance</label><select id="framing"><option value="match">Match subject size and margins</option><option value="freedom">Artistic freedom to recompose</option></select>
+            <details id="framing-advanced"><summary>Framing and initial draft strategy</summary><label for="framing">Framing guidance</label><select id="framing"><option value="match">Match subject size and margins</option><option value="freedom">Artistic freedom to recompose</option></select>
             <small>Fit to square with transparent padding. Both methods see the same frame.</small>
-            <label for="instructions">Default artist instructions</label><textarea id="instructions" rows="4" maxlength="2000"></textarea>
+            <label>Draft strategy<select id="setup-strategy"><option value="freehand">Freehand</option><option value="guided">Guided</option><option value="hybrid">Hybrid</option></select></label></details><p id="setup-resolved" class="muted"></p>
             <button type="submit" class="primary" id="create">Create experiment</button>
           </fieldset>
         </form>
         <div id="fixed-settings" hidden><p id="fixed-info"></p><div id="fixed-palette" class="swatches"></div><button id="duplicate-setup">Duplicate settings</button><button id="new-from-setup">New experiment</button><small>Size, palette, reference and framing are fixed for comparison.</small></div>
       </details>
       <section class="panel comparison">
-        <div class="section-title"><div><h1 id="experiment-title">Comparison</h1><p id="experiment-subtitle" class="muted">Create an experiment to start comparing artwork.</p></div><div id="zoom-controls" class="zoom-controls" hidden><label for="zoom">Zoom</label><select id="zoom"><option value="1">1× native</option><option value="2">2×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="16">16×</option></select><label class="checkbox"><input id="grid-toggle" type="checkbox"> Grid</label></div></div>
+        <div class="section-title"><div><h1 id="experiment-title">Comparison</h1><p id="experiment-subtitle" class="muted">Create an experiment to start comparing artwork.</p></div><div id="zoom-controls" class="zoom-controls" hidden><label for="zoom">Zoom</label><select id="zoom"><option value="1">1× native (CSS px)</option><option value="2">2×</option><option value="4">4×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="16">16×</option></select><label>Backdrop<select id="manual-backdrop"><option>Checkerboard</option><option>Light</option><option>Dark</option></select></label><label class="checkbox"><input id="grid-toggle" type="checkbox"> Grid</label></div></div>
         <div id="comparison-empty" class="empty">Choose an image or the included bird example to begin.</div>
         <div id="setup-preview-content" hidden>
           <div class="art-panels setup-art-panels">
@@ -69,11 +71,11 @@
             <article class="art-card"><div class="art-window checker pixel-window"><div class="pixel-stage"><img id="baseline-image" alt="Offline baseline"><div class="grid-overlay"></div></div></div><div class="art-caption"><h2>Offline baseline</h2><p id="baseline-meta"></p><a id="baseline-download" download>Native PNG</a></div></article>
             <article class="art-card selected-art"><div class="art-window checker pixel-window"><div class="pixel-stage"><img id="candidate-image" alt="Selected artist candidate"><div class="grid-overlay"></div><div id="selection-overlay" class="selection-overlay" hidden></div></div><span id="candidate-placeholder">No artist candidate yet</span></div><div class="art-caption"><h2 id="candidate-title">Candidate</h2><p id="candidate-meta"></p><a id="candidate-download" download hidden>Native PNG</a></div></article>
           </div>
-          <div class="review-bar"><div class="review-details"><strong id="review-title">Artist candidate</strong><p id="review-notes">Generate a mock candidate to try the review workflow.</p><p id="review-usage" class="muted"></p><details id="review-digest-panel" hidden><summary>Review digest</summary><code id="review-digest"></code></details></div><div class="decision-buttons"><button id="accept" class="primary" disabled>Accept</button><button id="reject" disabled>Reject</button></div></div>
+          <div class="review-bar"><div class="review-details"><strong id="review-title">Artist candidate</strong><p id="review-notes">Generate a mock candidate to try the review workflow.</p><p id="review-usage" class="muted"></p><details id="review-digest-panel" hidden><summary>Review digest</summary><code id="review-digest"></code></details></div><div class="decision-buttons"><button id="accept" class="primary" disabled>Accept</button><button id="reject" disabled>Reject</button><button id="manual-fork" hidden>Fork &amp; accept reviewed candidate</button></div></div>
         </div>
         <section id="artist-controls" class="artist-controls" hidden>
           <div class="section-title"><h2>Artist</h2><span id="job-status" class="badge">Ready</span></div>
-          <div class="artist-options"><label>Mode<select id="artist-mode"><option value="mock">Mock simulation</option><option value="live">Live Codex artist</option></select></label><label>Model<select id="model"></select></label><label>Reasoning<select id="effort"></select></label></div>
+          <label>Mode<select id="artist-mode"><option value="mock">Mock simulation</option><option value="live">Live Codex artist</option></select></label><details id="artist-advanced"><summary>Advanced artist settings</summary><div class="artist-options"><label>Model<select id="model"></select></label><label>Reasoning<select id="effort"></select></label></div>
           <p class="muted" id="capability"></p>
           <label for="strategy">New draft strategy</label>
           <select id="strategy">
@@ -81,7 +83,7 @@
             <option value="guided">Guided · refine baseline</option>
             <option value="hybrid">Hybrid · reshape baseline</option>
           </select>
-          <p id="strategy-description" class="muted"></p>
+          <p id="strategy-description" class="muted"></p></details><p id="artist-resolved" class="muted"></p>
           <label for="direction">Art direction for this job</label><textarea id="direction" rows="2" maxlength="2000" placeholder="What should the artist emphasize or change?"></textarea>
           <details id="region-panel"><summary>Selected region refinement</summary><p class="muted">Inclusive coordinates, zero-based. Refinement can change only this rectangle.</p><label class="checkbox"><input id="region-enabled" type="checkbox"> Limit refinement to selection</label><div class="region-inputs"><label>Left<input id="x0" type="number" min="0" value="0"></label><label>Top<input id="y0" type="number" min="0" value="0"></label><label>Right<input id="x1" type="number" min="0" value="15"></label><label>Bottom<input id="y1" type="number" min="0" value="15"></label></div></details>
           <div id="consent-panel" class="consent" hidden><strong>One live job</strong><p id="consent-text"></p><label class="checkbox"><input id="consent" type="checkbox"> Authorize one draft with the selected strategy.</label><label class="checkbox"><input id="refine-consent" type="checkbox"> Authorize one refinement of the selected accepted version.</label></div>
@@ -92,7 +94,7 @@
     </div>
     <div class="lower-layout">
       <details class="panel history" open><summary>History</summary><div id="history-empty" class="muted">No artist jobs yet.</div><div id="history-list" class="history-list"></div><form id="rating-form" hidden><label for="rating">Rating (selected candidate)</label><select id="rating"><option value="">Unrated</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select><label for="comments">Evaluation notes</label><textarea id="comments" rows="2" maxlength="2000"></textarea><button type="submit">Save evaluation</button></form></details>
-      <section class="panel export"><h2>Export</h2><p class="muted">Bundle includes the grid, proposals, approved versions, PNGs and usage records.</p><label class="checkbox"><input id="include-source" type="checkbox"> Include framed source (may be private)</label><a id="export-link" class="button primary disabled" download>Download experiment ZIP</a><small>Private local export for review. No automatic publication.</small></section>
+      <section class="panel export"><h2>Export</h2><p class="muted">Bundle includes the grid, proposals, approved versions, PNGs and usage records.</p><label class="checkbox"><input id="include-source" type="checkbox"> Include framed reference for likeness review (may be private)</label><a id="export-link" class="button primary disabled" download>Export for review (ZIP)</a><small>Reference omission limits likeness review. Review the ZIP before sharing manually with ChatGPT.</small></section>
     </div>
     <p id="error" class="error" role="alert"></p>
   </div>
@@ -104,7 +106,7 @@
       <h2>Prepare a frozen plan</h2>
       <label>Name<input id="batch-name" value="Starter comparison" maxlength="80"></label>
       <label>Reference experiment<select id="batch-source"><option value="">Select saved reference</option></select></label>
-      <button id="batch-suggest">Load source palette</button><p id="batch-source-note" class="muted"></p>
+      <label>Research question<select id="batch-question"><option value="custom">Custom</option><option value="strategies">Compare strategies</option><option value="palettes">Compare palettes</option><option value="models">Compare models/efforts</option><option value="resolutions">Compare resolutions</option><option value="directions">Compare art directions</option><option value="starter">Full starter comparison</option></select></label><button id="batch-question-apply">Prepare question preset</button><p id="batch-question-note" class="muted"></p><details id="batch-matrix"><summary>Advanced matrix · palettes and axes</summary><button id="batch-suggest">Load source palette</button><p id="batch-source-note" class="muted"></p>
       <div class="batch-actions"><button id="batch-starter">24-job starter</button><button id="batch-single">12-job single palette</button><button id="batch-retro">Add M2 palette</button><button id="batch-saved-palette">Add saved palette</button></div>
       <div id="batch-palettes"></div>
       <div class="batch-axes">
@@ -113,7 +115,7 @@
         <fieldset><legend>Model / effort</legend><div id="batch-models"></div></fieldset>
       </div>
       <label>Art directions (one per line)<textarea id="batch-prompts" rows="3"></textarea></label>
-      <div class="batch-axes"><label>Mode<select id="batch-mode"><option value="mock">Mock</option><option value="live">Live</option></select></label>
+      </details><div class="batch-axes"><label>Mode<select id="batch-mode"><option value="mock">Mock</option><option value="live">Live</option></select></label>
       <label>Repeats<input id="batch-repeats" type="number" min="1" max="64" value="4"></label>
       <label>Per job, seconds<input id="batch-timeout" type="number" min="1" max="180" value="180"></label>
       <label>Deadline, seconds<input id="batch-deadline" type="number" min="1" value="4320"></label></div>
@@ -122,7 +124,7 @@
     <section class="panel" id="batch-plan" hidden>
       <div class="section-title"><h2 id="batch-plan-name"></h2><span class="badge" id="batch-status"></span></div>
       <p id="batch-progress" role="status"></p><p id="batch-limits"></p><p id="batch-plan-source" class="muted"></p>
-      <div id="batch-plan-palettes"></div>
+      <details><summary>Frozen source and palettes</summary><div id="batch-plan-palettes"></div></details>
       <details><summary>Frozen execution order and directions</summary><div id="batch-order"></div><p id="batch-digest" class="batch-digest"></p></details>
       <div id="batch-approval"><label class="checkbox"><input id="batch-consent" type="checkbox"> Approve this exact live plan and its attempt limit.</label>
       <button id="batch-launch" class="primary">Launch frozen batch</button><button id="batch-renew">Refresh approval</button></div>
@@ -130,11 +132,11 @@
     </section>
     <section class="panel" id="batch-results" hidden>
       <div class="section-title"><div><h2>Results laboratory</h2><span id="batch-result-mode" class="badge"></span></div><label class="checkbox"><input id="batch-blind" type="checkbox"> Blind ratings</label></div>
-      <div id="batch-filters" class="batch-axes"></div>
-      <div class="batch-actions"><label>Zoom<select id="batch-zoom"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label><label class="checkbox"><input id="batch-grid" type="checkbox"> Grid</label></div>
-      <div id="batch-gallery" class="batch-gallery"></div>
+      <details id="batch-filter-panel"><summary>Filter results</summary><div id="batch-filters" class="batch-axes"></div></details>
+      <div class="batch-actions"><label>Inspection zoom<select id="batch-zoom"><option value="1">1× native</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option></select></label><label>Backdrop<select id="batch-backdrop"><option>Checkerboard</option><option>Light</option><option>Dark</option></select></label><label class="checkbox"><input id="batch-grid" type="checkbox"> Grid</label></div>
+      <small>Gallery uses 1× or 2×; larger zooms inspect a selected candidate. 1× is one CSS pixel per artwork cell.</small><div id="batch-gallery" class="batch-gallery"></div>
       <section id="batch-review" hidden>
-        <h2 id="batch-review-title"></h2><p id="batch-review-info"></p>
+        <button id="batch-back">Back to gallery</button><h2 id="batch-review-title"></h2><p id="batch-review-info"></p>
         <button id="batch-pin" hidden>Pin for comparison</button><div id="batch-compare" class="batch-compare"></div>
         <div id="batch-rating" hidden>
           <div id="batch-rating-fields" class="batch-axes"></div>
@@ -145,8 +147,8 @@
         </div>
       </section>
       <details id="batch-stats"><summary>Condition statistics</summary><p class="muted">Exploratory samples. Missing usage is unknown.</p><div id="batch-stats-table"></div></details>
-      <label class="checkbox"><input id="batch-export-source" type="checkbox"> Include framed reference (may be private)</label>
-      <a id="batch-export" class="button" download>Download batch ZIP</a>
+      <label class="checkbox"><input id="batch-export-source" type="checkbox"> Include framed reference for likeness review (may be private)</label><p class="muted">Full export reveals conditions, including blind ratings. Omitting reference limits likeness review. Review before sharing manually with ChatGPT.</p>
+      <a id="batch-export" class="button" download>Export for review (ZIP)</a>
     </section>
   </section>
 </main>

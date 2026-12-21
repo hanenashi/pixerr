@@ -661,3 +661,84 @@ as subsets rather than added to totals.
 - Updated roadmap and battle plan; L2E rectangular canvases and L3
   research remain separately deferred. Planning only; no app code,
   tests, model calls or running private Lab changed in this step.
+
+## 2026-12-21 — L2D mobile workflow and analysis-ready export
+
+- Fast-forwarded main to 30f0cd0, read the updated L2D-only brief and
+  project instructions. Revalidated Tokebako with
+  `python3 ../tokebako/scripts/validate_orchestration.py .` on Codex CLI
+  0.174.0. Actual role discovery, two-thread cap, depth and solo checks
+  passed (Luna/low; Astra/high solo validation). Primary implemented
+  and integrated directly. No artist inference was authorized for dev.
+- Create, Refine and Lab are visible destinations in the same browser
+  workbench. Added version-one editable character, faithful portrait,
+  sprite/icon, retro illustration, landscape/scene and neutral Custom
+  profiles. These resolve to existing square sizes, source-derived
+  palette budgets, strategies, framing and visible editable instructions.
+  Advanced palette/eyedropper/lock and model/effort controls remain.
+  Reuse a saved reference/settings without reupload; reset a profile
+  explicitly regenerates its palette. New setup provenance records
+  profile ID/version, initial strategy and palette source; actual
+  palette, grid, prompts and job settings remain authoritative.
+  Existing saved settings remain unchanged. Refine prioritizes the
+  selected version and next direction; historical manual candidates can
+  explicitly fork and accept after exact digest, proposal and pixel
+  verification against reconstructed historical accepted revisions.
+  The existing batch fork also remains available. No automatic job
+  or acceptance occurs during navigation, setup or preset selection.
+- Research-question presets expose strategy, palette, available
+  model/effort, resolution, direction and full starter comparison.
+  Four repeats by default; fixed axes are visible/editable in the full
+  matrix. Missing valid alternatives block preview until supplied.
+  The full starter retains three strategies, two explicit palettes,
+  one direction, 32×32 and Sol/medium. The frozen plan adds question
+  provenance and source profile where present. Existing stored plan
+  digests remain untouched. All live caps, approval, stop/resume and
+  dispatch rules still use the L2C runner.
+- Default 2× compact pixel views, native 1× CSS layout pixels, integer
+  inspection zoom/grid and light/dark/checkerboard display backdrops.
+  Dense gallery has stable revealed attempt numbers, collapsible filters,
+  tap-to-inspect/pin and return to previous scroll position. Blind
+  review retains shuffled labels until revealed. Existing manual and
+  batch history, ratings, control baselines and failed states remain.
+- Unified review ZIP version 2 preserves the existing evidence and
+  adds README, full manifest, grouped summaries, one uniquely named
+  CSV row per attempt, nullable reported usage subfields, artifact
+  hashes, grids and numbered common-2× PNG/SVG contact sheets with
+  paginated index. Formula-like CSV free text is neutralized, with
+  exact unmodified text in JSON. Native and 8× PNGs remain exact.
+  Normalized reference inclusion is opt-in, supplied separately from
+  sheets; original binary, private approval material and raw transcripts
+  are excluded. Snapshot exports include all attempts even when partial,
+  filtered or blind. Legacy missing values remain missing. The local
+  installed FFmpeg librsvg decoder produced raster sheets, with no
+  system installation. The review ZIP is manually shared by the owner.
+- Offline `python3 scripts/verify_review_zip.py` verifies archive
+  integrity, CSV uniqueness and exact row mapping, source inclusion,
+  plan/seed/review hashes, native and 8× engine pixels, SVG embedded
+  integer images and every 2× opaque/transparent raster block at
+  indexed positions. Full mock batch export passed 24 attempts, 26
+  artwork controls/candidates and three PNG sheets; manual export
+  passed two attempts, four artworks and two sheets. Verified source
+  inclusion choices, spreadsheet formula/quote/newline handling, old
+  plan export without rewriting it, partial running/interrupted and
+  injected failure exports. Historical manual branch test checks stale
+  or rejected candidate pixels and original experiment byte equality.
+- `python3 -m unittest discover -s tests`: all 34 passed, including
+  expanded export and branch regressions. M2 verifier, compileall,
+  and both JS syntax checks passed. Existing M2 artifacts unchanged.
+  Playwright Chromium used disposable root and port 8797. Exercised
+  phone 390×844 and narrow 320px layout plus desktop 1440×1000.
+  Created Faithful portrait with synthetic reference, verified resolved
+  Guided strategy, generated/accepted then refined/accepted revision
+  two, checked 1× actual CSS width and dark backdrop, reused saved
+  settings. Prepared strategies (12), palettes (8), resolutions (12),
+  available model/effort pairs (16), two directions (8), and the full
+  starter (24), then ran 24/24 mock successes. Verified tap/inspect/back,
+  1×/2× widths, rating/favourite and multiline comment, no horizontal
+  document overflow at 320px and no browser errors. Live manual consent
+  was invalidated by changed direction. An additional live 24-job plan
+  was prepared, consent checked/un-checked, and zero jobs dispatched.
+  Actual CLI startup preflight performed only credential-free loopback
+  mock calls. Zero live inference allowance used. Screenshots and both
+  verified synthetic review ZIPs in `experiments/lab-l2d/`.

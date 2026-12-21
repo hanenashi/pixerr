@@ -1,14 +1,12 @@
 """Private experiment persistence and serialized, single-shot artist jobs."""
 import copy
 import fcntl
-import io
 from pathlib import Path
 import re
 import secrets
 import shutil
 import threading
 import time
-import zipfile
 
 from .__main__ import atomic_write
 from .engine import (ValidationError, apply, candidate, canonical, integer, new_workspace,
@@ -219,6 +217,13 @@ class LabStore:
                      "source": source, "framing": framing, "instructions": instructions, "palette_locks": locks,
                      "workspace": workspace, "baseline": grid, "jobs": [],
                      "accepted_id": None, "rating": None, "comments": ""}
+            profile=data.get("profile")
+            if profile is not None:
+                require(type(profile) is dict and profile.get("id") in
+                        ("character","faithful","sprite","retro","scene","custom") and profile.get("version")==1
+                        and profile.get("strategy") in DRAFT_STRATEGIES, "Invalid artwork profile")
+                state["profile"]={k:profile[k] for k in ("id","version","strategy")}
+                state["profile"]["palette_source"]=text_field(profile.get("palette_source","Fixed palette"),64,"palette source")
             atomic_write(directory / "state.json", canonical(state).encode())
             with self.lock:
                 directory.rename(self.root / experiment)
@@ -239,7 +244,7 @@ class LabStore:
             return result | {"name": state["name"][:73] + " (copy)", "size": workspace["width"],
                              "palette": workspace["palette"],
                              "palette_locks": state.get("palette_locks", [False] * (len(workspace["palette"]) - 1)),
-                             "framing": state["framing"], "instructions": state["instructions"]}
+                             "framing": state["framing"], "instructions": state["instructions"], "profile":state.get("profile")}
 
     def list(self):
         with self.lock:
@@ -264,7 +269,7 @@ class LabStore:
             "size": workspace["width"], "palette": workspace["palette"], "revision": workspace["revision"],
             "palette_locks": state.get("palette_locks", [False] * (len(workspace["palette"]) - 1)),
             "baseline_metrics": grid_metrics(state["baseline"]), "accepted_metrics": grid_metrics(workspace["grid"]),
-            "jobs": jobs, "parent": state.get("parent")}
+            "jobs": jobs, "parent": state.get("parent"), "profile":state.get("profile")}
 
     def get(self, experiment):
         with self.lock:
@@ -390,7 +395,7 @@ class LabStore:
                                review_digest=digest(canonical(review).encode()),
                                notes=response["artistic_notes"], metrics=grid_metrics(validated),
                                changed_cells=len(proposal["cells"]), metadata=metadata,
-                               finished=time.time())
+                               elapsed_seconds=round(time.monotonic()-started,3),finished=time.time())
                 self.save(state)
         except Exception as exc:
             with self.lock:
@@ -400,6 +405,8 @@ class LabStore:
                     message = str(exc) if isinstance(exc, (ValidationError, ArtistFailure)) else "Artist job failed"
                     current.update(status="cancelled" if cancel.is_set() else "failed",
                                    error=message, finished=time.time(),
+                                   failure_kind="invalid" if isinstance(exc,ValidationError) else getattr(exc,"kind","provider"),
+                                   elapsed_seconds=round(time.monotonic()-started,3),
                                    metadata=metadata or getattr(exc, "metadata", None) or {"elapsed_seconds": round(time.monotonic() - started, 2), "usage": None})
                     self.save(state)
         finally:
@@ -453,6 +460,60 @@ class LabStore:
             self.save(state)
             return self.view(state)
 
+    def fork_candidate(self, experiment, job_id, data):
+        """Branch from the exact historical reviewed proposal and base revision."""
+        with self.lock:
+            state = self.load(experiment)
+            job = self.find_job(state, job_id)
+            require(job["status"] == "completed" and data.get("digest") == job.get("review_digest"),
+                    "Reviewed candidate or digest unavailable")
+            original = state["workspace"]
+            workspace = new_workspace(original["width"], original["height"], original["palette"],
+                                      locked=original["locked"])
+            history = []
+            for accepted in sorted((j for j in state["jobs"] if j.get("decision")=="accepted"
+                                    and j.get("accepted_revision",0)<=job["base_revision"]),
+                                   key=lambda j:j["accepted_revision"]):
+                scoped = scoped_workspace({"workspace":workspace},accepted.get("region"))
+                require(apply(scoped,accepted["proposal"]), "Historical revision differs")
+                scoped["selection"] = workspace["selection"]
+                workspace = scoped
+                history.append(copy.deepcopy(accepted))
+            scoped = scoped_workspace({"workspace":workspace},job.get("region"))
+            grid = candidate(scoped,job["proposal"])
+            preview,native = png(scoped,grid,8),png(scoped,grid)
+            review=receipt(scoped,job["proposal"],preview)
+            require(review==job["review"] and digest(canonical(review).encode())==job["review_digest"]
+                    and native==self.safe_file(experiment,job_id+"-native.png").read_bytes()
+                    and preview==self.safe_file(experiment,job_id+"-preview.png").read_bytes(),
+                    "Historical reviewed artwork differs")
+            require(apply(scoped,job["proposal"]), "Unchanged candidate")
+            scoped["selection"]=workspace["selection"]
+            branch=copy.deepcopy(job)
+            branch.update(decision="accepted",accepted_revision=scoped["revision"],decided=time.time(),
+                          acceptance={"review_sha256":job["review_digest"],"native_sha256":digest(native)})
+            history.append(branch)
+            fork_id=identifier()
+            directory=self.root/(".create-"+fork_id)
+            directory.mkdir(mode=0o700)
+            try:
+                new_state=copy.deepcopy(state)
+                new_state.update(id=fork_id,name=state["name"][:65]+" (branch)",created=time.time(),
+                                 workspace=scoped,jobs=history,accepted_id=job_id,rating=None,comments="",
+                                 parent={"experiment_id":experiment,"attempt_id":job_id,
+                                         "review_digest":job["review_digest"],
+                                         "reference_sha256":digest(self.safe_file(experiment,"source.png").read_bytes()),
+                                         "grid_sha256":digest(canonical(grid).encode())})
+                for name in ["source.png","original.bin"]+[j["id"]+suffix for j in history
+                          for suffix in ("-native.png","-preview.png")]:
+                    shutil.copyfile(self.safe_file(experiment,name),directory/name)
+                atomic_write(directory/"state.json",canonical(new_state).encode())
+                directory.rename(self.root/fork_id)
+                return self.view(new_state)
+            except Exception:
+                shutil.rmtree(directory)
+                raise
+
     def rate(self, experiment, data):
         with self.lock:
             state = self.load(experiment)
@@ -485,19 +546,50 @@ class LabStore:
             return self.safe_file(experiment, job_id + suffix).read_bytes()
 
     def export(self, experiment, include_source=False):
+        from .lab_review import ReviewBundle, row_for, decode_grid
+        from .lab_batch_results import summary
         with self.lock:
             state = self.load(experiment)
-            result = io.BytesIO()
-            with zipfile.ZipFile(result, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-                archive.writestr("experiment.json", canonical(state))
-                if include_source:
-                    archive.writestr("source.png", self.image(experiment, "source", 1))
-                for kind in ("baseline", "accepted"):
-                    for scale in (1, 8):
-                        archive.writestr(f"{kind}-{scale}x.png", self.image(experiment, kind, scale))
-                for job in state["jobs"]:
-                    if job["status"] == "completed":
-                        for scale in (1, 8):
-                            archive.writestr(f"candidates/{job['id']}-{scale}x.png",
-                                             self.image(experiment, "candidate", scale, job["id"]))
-            return result.getvalue()
+            workspace = state["workspace"]
+            bundle = ReviewBundle("manual", dict(state)|{"reference_sha256":digest(self.safe_file(experiment,"source.png").read_bytes()),
+                "baseline_grid_sha256":digest(canonical(state["baseline"]).encode())})
+            bundle.add("experiment.json", canonical(state))
+            if include_source:
+                bundle.add("source.png",self.image(experiment,"source",1))
+            for kind,grid in (("baseline",state["baseline"]),("accepted",workspace["grid"])):
+                image=bundle.artwork(kind,workspace,grid)
+                bundle.controls.append({"size":workspace["width"],"labels":[kind.title()],"image":image})
+            condition={"id":0,"name":"Experiment palette","size":workspace["width"],"palette":workspace["palette"]}
+            for index,job in enumerate(state["jobs"]):
+                prefix="candidates/"+job["id"]
+                run=dict(job,order=index+1,prompt=index)
+                bundle.rows.append(row_for(job,run,condition,job.get("mode"),prefix,index,manual=True))
+                image=None
+                if job["status"]=="completed":
+                    native=self.image(experiment,"candidate",1,job["id"])
+                    preview=self.image(experiment,"candidate",8,job["id"])
+                    grid=decode_grid(workspace,native)
+                    if job.get("review") is not None:
+                        require(digest(canonical(job["review"]).encode())==job["review_digest"] and
+                                digest(preview)==job["review"]["preview_sha256"] and
+                                digest(canonical(job["proposal"]).encode())==job["review"]["proposal_sha256"],
+                                "Historical review digest differs")
+                    image=bundle.artwork(prefix,workspace,grid,native,preview)
+                bundle.entries.append({"order":index+1,"attempt_id":job["id"],"size":workspace["width"],
+                    "labels":[f"#{index+1} {job.get('strategy','legacy')}",job["status"],job.get("decision") or "Unreviewed"],
+                    "image":image,"sort":[index]})
+            rows=bundle.rows
+            from .lab_artist import USAGE_KEYS
+            grouped={}
+            for row in rows:
+                grouped.setdefault((row["mode"],row["strategy"],row["model"],row["effort"]),[]).append(row)
+            groups=[]
+            for (mode,strategy,model,effort),items in grouped.items():
+                groups.append({"mode":mode,"strategy":strategy,"model":model,"effort":effort,
+                               "samples":len(items),"success":sum(r["status"]=="completed" for r in items),
+                               "failed":sum(r["status"]=="failed" for r in items),
+                               "invalid":sum(r["failure_kind"]=="invalid" for r in items),
+                               "elapsed":summary([r["elapsed_seconds"] for r in items]),
+                               "usage":{k:summary([r[k] for r in items]) for k in USAGE_KEYS},
+                               "ratings":{"manual":summary([r["manual_rating"] for r in items])}})
+            return bundle.finish(include_source,groups)

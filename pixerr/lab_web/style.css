@@ -1046,3 +1046,15 @@ fieldset {
     scroll-margin-top:10px;
   }
 }
+#comparison-content.compact-art .art-window {height:auto;min-height:0;width:max-content;max-width:100%;padding:3px;justify-content:center}
+#comparison-content.compact-art .art-card {display:flex;flex-direction:column;align-items:center;gap:4px}
+#comparison-content.compact-art .art-panels {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#comparison-content.compact-art .art-caption {font-size:.8rem;text-align:center;padding:0}
+#comparison-content.compact-art .art-caption h2 {font-size:.9rem}
+#comparison-content .pixel-stage img {image-rendering:pixelated}
+#setup-advanced,#framing-advanced,#artist-advanced {margin:6px 0}
+#setup-resolved,#artist-resolved {overflow-wrap:anywhere}
+@media(max-width:400px){.top-end{flex-wrap:wrap}.top-end select{flex-basis:100%}.top-end button{flex:1}.zoom-controls{flex-wrap:wrap}.zoom-controls select{max-width:120px}}
+.refine-mode #refine {order:-1;background:var(--teal);color:#fff}
+.refine-mode #generate {background:transparent;color:var(--text);border:1px solid var(--line)}
+.refine-mode #refine:disabled {opacity:.5}

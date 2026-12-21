@@ -257,6 +257,8 @@ class LabHandler(BaseHTTPRequestHandler):
             data = self.body()
             if action == "cancel":
                 self.reply(200, store.cancel(experiment, job))
+            elif action == "fork":
+                self.reply(201, store.fork_candidate(experiment,job,data))
             elif action in ("accept", "reject"):
                 self.reply(200, store.decide(experiment, job, action == "accept", data))
             else:

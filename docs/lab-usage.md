@@ -70,6 +70,42 @@ port 8797 and the ready-to-test Lab on port 8796, both returning HTTP 200
 through the Termux loopback tunnel. The mobile layout itself was verified in a 390px Playwright viewport;
 physical-device browser interaction is left for the owner's test.
 
+## Create, Refine and Lab (L2D)
+
+- **Create** starts a fresh setup. Import a source or open **Reuse saved
+  reference** to copy a saved experiment's frame and settings. Pick a
+  profile, adjust size and the editable instructions, then inspect the
+  preview. Custom is the neutral default. Version-one profiles are
+  Character portrait (32, 12 colours, Freehand, freedom), Faithful portrait
+  (32, 12, Guided, match), Sprite/icon (16, 8, Freehand, freedom), Retro
+  illustration (32, 12, Hybrid, match), and Landscape/scene (64, 16,
+  Hybrid, match). They use existing source-derived palette selection and
+  framing, with artistic directions visible and editable. Reset to profile
+  explicitly regenerates the suggested palette. Advanced setup exposes
+  the existing palette editor, locks, eyedropper, M2 preset and framing.
+  Saved experiments retain their own exact settings. Saving a new setup
+  does not call an artist.
+- **Refine** opens the selected manual experiment, prioritizing the next
+  direction and refinement action. Review the selected accepted version,
+  its framed reference and the exact resolved settings. Choose an older
+  or unaccepted candidate in History and explicitly **Fork & accept
+  reviewed candidate** to branch from its verified historical proposal.
+  Batch results have the same explicit branch action. Older accepted
+  history needed for that proposal is preserved in a manual fork.
+  The next draft or refinement requires its own authorization.
+- **Lab** opens question-driven batch preparation and saved batches.
+  See the batch section below. All three paths share the same existing
+  private store and single artist slot. Navigating does not run jobs.
+
+Compact manual and batch artwork views default to 2×. At 1× each
+native artwork pixel occupies one CSS layout pixel (physical device
+pixel ratio varies). Use larger integer inspection zoom, grid overlays
+and pan when needed. Gallery thumbnails remain at 1× or 2×; tap to
+inspect at the selected scale, pin another candidate, then **Back to
+gallery** to restore the previous position. Light, dark and checkerboard
+backdrops affect the display only. Filters and advanced matrix controls
+are expandable.
+
 ## Research workflow
 
 - Select an original PNG, JPEG or WebP (8 MiB, up to 4096 pixels per side);
@@ -131,10 +167,17 @@ physical-device browser interaction is left for the owner's test.
 
 ## Batch Lab (L2C)
 
-Open **Batch Lab** from the header after unlocking the same private Lab.
-Manual Lab remains accessible from the header.
+Open **Lab** from the header after unlocking the same private Lab.
+Create and Refine remain accessible from the header.
 
-1. Select a saved reference experiment. **24-job starter** loads its
+1. Select a saved reference experiment and a research question, then
+   **Prepare question preset**. Compare strategies, palettes, available
+   model/effort pairs, resolutions or owner-entered directions. Each
+   starts with one varied axis, four repeats and fixed other settings.
+   Missing model alternatives or directions require explicit edits.
+   Compare palettes uses the existing M2 palette alongside source colours.
+   Custom opens the full editable matrix. **Full starter comparison** or
+   the advanced matrix's **24-job starter** loads its
    12-colour source-derived palette plus the M2 retro palette, 32×32,
    Freehand/Guided/Hybrid, Sol/medium, one direction and four repeats.
    **12-job single palette** uses just the source-derived palette.
@@ -177,12 +220,69 @@ Manual Lab remains accessible from the header.
    revision one, with the reviewed grid and parent provenance. Subsequent
    refinement uses that exact accepted seed and needs its own live consent.
    Batch completion never automatically accepts artwork.
-9. Download the private ZIP with manifest, reports, contact sheet,
+9. Select **Export for review (ZIP)** to download the private ZIP with manifest, reports, contact sheet,
    validated grids, proposals, exact native/8× PNGs and ratings. Reference
    inclusion is opt-in. Keep personal exports local.
 
 The [synthetic mock batch demonstration](../experiments/lab-l2c/README.md)
 shows the full starter batch and phone/desktop review.
+
+## Review export schema v2
+
+Export for review (ZIP) is available in manual experiments and batches.
+It captures all recorded attempts at one snapshot under the private
+store lock, regardless of filtering, favourites or blind mode. Full
+exports reveal condition labels. Reference inclusion is unchecked by
+default; enabling it adds only the normalized metadata-stripped
+`source.png` received by the artist, separately from contact sheets.
+Omitting it limits likeness evaluation. Review privately before manually
+sharing with ChatGPT or another reviewer.
+
+| File | Contents |
+|---|---|
+| `README.md` | Human-readable question, settings, counts, wall time, usage totals, group summary and map |
+| `manifest.json` | Export version 2, snapshot timestamp, original plan or experiment, exact prompts, attempts, provenance, report rows, counts, file SHA-256 hashes |
+| `report.csv` | One row per actual attempt; stable order/ID, axes, status, nullable usage, ratings, comments and artifact references |
+| `groups.json` | Group sample counts, outcomes, timing spread, usage and rating summaries |
+| `contact-sheet.png`, `contact-sheet.svg` | Numbered common-2× overview including baseline controls and all attempts |
+| `contact-sheets/page-*.png`, `index.json` | Paginated overview and exact artwork coordinates, scale, labels and IDs |
+| `candidates/<id>-{1x,8x}.png`, `-grid.json` | Every successful candidate's exact engine PNGs and indexed grid |
+| `baselines/<condition>-{1x,8x}.png`, `-grid.json` | Batch condition controls |
+| `baseline-*`, `accepted-*`, `experiment.json` | Manual controls, accepted grid and preserved historical experiment record |
+| `source.png` | Opt-in framed reference |
+
+The CSV's old duplicate `palette` column is now `palette_name` for
+the condition and `rating_palette` for its evaluation. Other rating
+columns use `rating_` prefixes; manual ratings have `manual_rating`.
+`palette_id` identifies the named variant, `condition_id` the
+size/palette pairing, and `prompt_id` is the zero-based direction index.
+`order` matches the displayed revealed candidate number. `manifest_ref`
+identifies the corresponding zero-based attempt/job array element.
+Provider usage fields are separate numeric nullable columns, with known
+and unknown counts in the manifest. Cache/reasoning subfields are not
+summed into invented prices. Formula-like free text gets a leading
+apostrophe in CSV for spreadsheet use; JSON retains the exact values,
+including newlines and quotes. Invalid/failed/interrupted attempts
+retain metadata and have blank artwork paths. Prior records without
+some provenance or usage retain those missing values.
+
+The contact sheets are review artifacts, rendered locally from exact
+2× engine PNGs using the installed FFmpeg SVG decoder. The index maps
+each card to native artwork, and sheet labels match revealed gallery
+numbers. Full labels are stored in the index even if shortened on a
+tile. SHA-256 values cover every archive member except the manifest
+itself. The existing 64-job ceilings and 16 MiB record limits remain;
+rendering is paginated, with at most 24 entries per detail sheet.
+Original binaries, approval nonces, access tokens, authenticated
+sessions and raw CLI logs are excluded. Live model outputs are not
+guaranteed reproducible.
+
+Offline verification (no Lab connection):
+```sh
+python3 scripts/verify_review_zip.py path/to/review.zip
+```
+
+See [L2D synthetic review bundles](../experiments/lab-l2d/README.md).
 
 ## Storage and boundaries
 

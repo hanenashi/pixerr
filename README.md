@@ -8,7 +8,7 @@ an AI artist must work within a real, fixed pixel grid and a controlled
 palette, rather than generate a smooth image that merely looks pixelated.
 
 **Status:** M0/M1 implemented and M2 bounded artist experiment completed.
-PIXERR Lab L2A/L2B and L2C Batch Lab are implemented. The 24-job mock batch passed; live batch evaluation awaits owner approval. L3 remains a research proposal.
+PIXERR Lab L2A–L2D are implemented, including Batch Lab, mobile workflows and analysis-ready review exports. Rectangular canvases (L2E) and L3 artist research remain proposals.
 
 - [Brainstorm and battle plan](brainstorm.md): product idea, architecture,
   experiments, milestones and acceptance checks.
@@ -30,6 +30,7 @@ TRACERR native Android components without changing TRACERR itself.
 
 [Source-palette and seeded-strategy demonstration](experiments/lab-l2/README.md).
 [Batch Lab 24-job synthetic mock demonstration](experiments/lab-l2c/README.md).
+[Mobile workflow and analysis-ready review bundle demonstration](experiments/lab-l2d/README.md).
 
 Start on Beechan with `python3 -m pixerr.lab`. The server binds to loopback
 port 8796 and starts in mock mode. See the [Lab usage and Teneichan access guide](docs/lab-usage.md)

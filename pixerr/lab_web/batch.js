@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  let savedPalette;
+  let savedPalette, galleryScroll=0;
   let record, palettes = [], selected = null, pinned = null, busy = false, sourceLoaded = null;
   let ratingDirty = false, shown = false, polling = false;
   const labels = ["recognizability","shapes","palette","appeal"];
@@ -20,6 +20,7 @@
   const asHex = rgb => "#"+rgb.slice(0,3).map(x=>x.toString(16).padStart(2,"0")).join("");
   function modelAvailability() {
     const live=val("mode")==="live";
+    if(shown&&!record)$("mode-badge").textContent=live?"Live plan":"Mock mode";
     for(const input of el("models").querySelectorAll("input")){
       const [model,effort]=input.value.split("/");
       input.disabled=live&&!capabilities.choices.some(x=>x.model===model&&x.effort===effort);
@@ -31,7 +32,8 @@
     const count = checked("sizes").length*checked("strategies").length*checked("models").length*palettes.length*
       val("prompts").split("\n").filter(x=>x.trim()).length*Number(val("repeats"));
     el("count").textContent = `${count} planned attempts · server ceiling ${capabilities.batch_cap} · sequential · estimate at 45s/job: ${Math.ceil(count*45/60)} min (illustrative only)`;
-    el("freeze").disabled = !count || count>capabilities.batch_cap || busy || sourceLoaded!==val("source");
+    const q=val("question"), insufficient=q==="directions"&&val("prompts").split("\n").filter(x=>x.trim()).length<2||q==="models"&&checked("models").length<2||q==="palettes"&&palettes.length<2;
+    el("freeze").disabled = !count || count>capabilities.batch_cap || busy || sourceLoaded!==val("source") || insufficient || palettes.some(p=>p.palette.length<5);
   }
   function drawPalettes() {
     el("palettes").replaceChildren();
@@ -67,7 +69,7 @@
     sourceLoaded=id;
     savedPalette={name:"Saved experiment palette",palette:result.saved_palette,locks:result.saved_locks,provenance:"Saved experiment palette"};
     palettes=[{name:"Source-derived",provenance:"Source-derived 12 opaque colours",palette:result.suggested.palette,locks:result.suggested.locks || Array(result.suggested.actual).fill(false)}];
-    el("source-note").textContent=result.name+" · "+result.framing+" framing";
+    el("source-note").textContent=result.name+" · "+result.framing+" framing · "+result.suggested.actual+" source colours"+(result.suggested.actual<4?" · add a valid custom palette or choose another source":"");
     drawPalettes();
   }
   async function starter(two) {
@@ -75,6 +77,7 @@
     choices("sizes",["16","32","64"],["32"]);
     choices("strategies",["freehand","guided","hybrid"],["freehand","guided","hybrid"]);
     choices("models",pairs,["gpt-6.2-sol/medium"]);
+    el("prompts").value=val("prompts").split("\n").find(x=>x.trim())||capabilities.default_direction;
     el("repeats").value=4; el("timeout").value=180;el("deadline").value=two?4320:2160;changeCount();
   }
   async function list() {
@@ -87,10 +90,29 @@
     el("source").value=old;
   }
   function toggle(open) {
-    shown=open;el("lab").hidden=!open;$("workbench").hidden=open;
-    $("experiment-list").hidden=open;$("new-experiment").hidden=open;
-    $("batch-toggle").textContent=open?"Manual Lab":"Batch Lab";
+    shown=open;el("consent").checked=false;if(record)el("launch").disabled=record.plan.mode==="live"||!record.approval_nonce;el("lab").hidden=!open;$("workbench").hidden=open;
+    $("experiment-list").hidden=open;
+    $("batch-toggle").textContent="Lab";
+    if(!open)$("mode-badge").textContent=$("artist-mode").value==="live"?"Live mode":"Mock mode";
+    else $("mode-badge").textContent=(record?.plan.mode||val("mode"))==="live"?"Live plan":"Mock mode";
     localStorage.setItem("pixerr-batch-open",open?"1":"0");
+  }
+  async function question(){
+    const q=val("question");
+    if(q==="custom"){el("matrix").open=true;return;}
+    if(q==="starter"){await starter(true);return;}
+    await source();
+    const prompt=val("prompts").split("\n").filter(x=>x.trim())[0]||capabilities.default_direction;
+    const available=capabilities.choices.map(x=>x.model+"/"+x.effort);
+    const fixed=available.includes("gpt-6.2-sol/medium")?"gpt-6.2-sol/medium":available[0]||pairs[0];
+    choices("sizes",["16","32","64"],q==="resolutions"?["16","32","64"]:["32"]);
+    choices("strategies",["freehand","guided","hybrid"],q==="strategies"?["freehand","guided","hybrid"]:["freehand"]);
+    choices("models",pairs,q==="models"?available:[fixed]);
+    if(q!=="directions")el("prompts").value=prompt;
+    if(q==="palettes")addRetro();
+    el("repeats").value=4;el("timeout").value=180;el("deadline").value=4320;
+    el("question-note").textContent=q==="directions"?"Enter at least two distinct directions in the matrix.":q==="models"&&available.length<2?"Select two available model/effort pairs; the catalog has insufficient alternatives.":"Only the chosen axis varies by default. Review and edit the matrix before freezing.";
+    el("matrix").open=q==="directions"||q==="models"||q==="palettes";changeCount();
   }
   function newPlan() {
     record=null;selected=null;pinned=null;ratingDirty=false;el("builder").hidden=false;el("plan").hidden=true;el("results").hidden=true;el("list").value="";
@@ -100,10 +122,10 @@
   function image(kind,id,size,grid=false) {
     const box=item("div",undefined,"batch-art checker"), stage=item("div",undefined,"batch-pixel");
     const img=document.createElement("img");img.alt=kind;img.src=base()+`/image/${kind}/1/${id}`;
-    const zoom=Number(val("zoom")), width=kind==="source"?Math.min(256,size*zoom):size*zoom;
+    const zoom=grid?Number(val("zoom")):Math.min(2,Number(val("zoom"))), width=kind==="source"?Math.min(256,size*zoom):size*zoom;
     img.width=width;img.height=width;
     if(grid&&el("grid").checked&&zoom>1&&kind!=="source"){stage.classList.add("grid");stage.style.setProperty("--step",zoom+"px");}
-    stage.append(img);box.append(stage);return box;
+    stage.append(img);box.append(stage);box.dataset.backdrop=val("backdrop");return box;
   }
   function filtered(run,c) {
     return [...el("filters").querySelectorAll("select")].every(s=>!s.value||s.value===String(s.dataset.key==="palette"?c.name:s.dataset.key==="size"?c.size:s.dataset.key==="pair"?run.model+"/"+run.effort:run[s.dataset.key]));
@@ -119,7 +141,7 @@
   function gallery() {
     if(!record)return;
     const blind=el("blind").checked,p=record.plan;
-    el("filters").hidden=blind;el("stats").hidden=blind;el("plan").hidden=blind;
+    el("filters").hidden=blind;el("filter-panel").hidden=blind;el("stats").hidden=blind;el("plan").hidden=blind;
     el("gallery").replaceChildren();
     const ids=blind?record.blind_order:p.runs.map(r=>r.id);
     for(const [i,id] of ids.entries()){
@@ -128,7 +150,7 @@
       const card=item("button",undefined,"batch-card");card.setAttribute("aria-pressed",String(selected===id));
       if(a.status==="succeeded")card.append(image("candidate",id,c.size));
       card.append(item("strong",blind?`Candidate ${i+1}`:`#${r.order} · ${r.strategy}`),item("small",blind?a.status:`${c.name} · ${a.status}`+(a.favourite?" ★":"")));
-      card.onclick=()=>{selected=id;ratingDirty=false;gallery();review();};el("gallery").append(card);
+      card.onclick=()=>{galleryScroll=window.scrollY;selected=id;ratingDirty=false;gallery();el("review").scrollIntoView({block:"start"});};el("gallery").append(card);
     }
     review();
   }
@@ -167,7 +189,7 @@
     if(changed){selected=null;pinned=null;ratingDirty=false;el("consent").checked=false;el("blind").checked=false;options();}
     el("builder").hidden=true;el("plan").hidden=el("blind").checked;el("results").hidden=false;el("list").value=record.id;
     const p=record.plan,c=record.counts;
-    el("result-mode").textContent=p.mode==="mock"?"Mock simulation":"Live artist";el("plan-name").textContent=p.name;el("status").textContent=record.status;
+    $("mode-badge").textContent=p.mode==="live"?"Live plan":"Mock mode";el("result-mode").textContent=p.mode==="mock"?"Mock simulation":"Live artist";el("plan-name").textContent=p.name;el("status").textContent=record.status;
     el("progress").textContent=`${c.started}/${c.total} dispatched · ${c.succeeded||0} succeeded · ${c.failed||0} failed · ${c.unstarted} unstarted · ${c.unknown} ambiguous · ${c.live_attempts} live`+(record.error?" · "+record.error:"")+(p.resumed_from?` · Parent consumed ${p.resumed_from.consumed}, uncertain ${p.resumed_from.unknown}`:"");
     el("limits").textContent=`${p.mode.toUpperCase()} · up to ${p.attempt_cap} attempts · ${p.timeout}s/job · ${p.deadline}s total · no retries · illustrative estimate at 45s/job: ${Math.ceil(p.attempt_cap*45/60)} min. Live sends the framed reference and exact art directions; Guided/Hybrid also send the frozen baseline grid and enlarged preview. Tokens may be unreported.`;
     const current=record.attempts.findIndex(a=>a.status==="running");
@@ -187,11 +209,13 @@
   async function action(fn){if(busy)return;busy=true;el("error").textContent="";try{await fn();}catch(e){el("error").textContent=e.message;}finally{busy=false;changeCount();}}
   function on(id,fn){el(id).onclick=()=>action(fn);}
   on("saved-palette",()=>{if(!savedPalette||sourceLoaded!==val("source"))throw Error("Load the selected source first");palettes.push(structuredClone(savedPalette));drawPalettes();});
-  on("new",newPlan);on("suggest",source);on("starter",()=>starter(true));on("single",()=>starter(false));on("retro",addRetro);
+  on("question-apply",question);
+  on("back",()=>{selected=null;ratingDirty=false;gallery();window.scrollTo(0,galleryScroll);});
+  on("new",newPlan);on("suggest",source);on("starter",()=>{el("question").value="starter";return starter(true);});on("single",()=>{el("question").value="strategies";return starter(false);});on("retro",addRetro);
   el("source").onchange=()=>{sourceLoaded=null;palettes=[];drawPalettes();};
   el("builder").oninput=changeCount;
   on("freeze",async()=>{
-    const data={name:val("name"),source_experiment:val("source"),mode:val("mode"),sizes:checked("sizes").map(Number),strategies:checked("strategies"),palettes,models:checked("models").map(s=>{const [model,effort]=s.split("/");return {model,effort};}),prompts:val("prompts").split("\n").map(s=>s.trim()).filter(Boolean),repeats:Number(val("repeats")),timeout:Number(val("timeout")),deadline:Number(val("deadline"))};
+    const data={name:val("name"),source_experiment:val("source"),question:el("question").selectedOptions[0].textContent,mode:val("mode"),sizes:checked("sizes").map(Number),strategies:checked("strategies"),palettes,models:checked("models").map(s=>{const [model,effort]=s.split("/");return {model,effort};}),prompts:val("prompts").split("\n").map(s=>s.trim()).filter(Boolean),repeats:Number(val("repeats")),timeout:Number(val("timeout")),deadline:Number(val("deadline"))};
     render(await api("/api/batches",data));await list();
   });
   el("list").onchange=()=>action(async()=>{if(val("list"))render(await api("/api/batches/"+val("list")));else newPlan();});
@@ -200,15 +224,15 @@
   on("cancel",async()=>render(await api(base()+"/cancel",{})));
   on("renew",async()=>{el("consent").checked=false;render(await api(base()+"/approval",{}));});
   on("resume",async()=>{render(await api(base()+"/resume",{}));await list();});
-  for(const id of ["blind","grid","zoom"])el(id).onchange=gallery;
+  for(const id of ["blind","grid","zoom","backdrop"])el(id).onchange=gallery;
   el("export-source").onchange=exportLink;
   for(const k of labels){const l=item("label",({recognizability:"Recognizability",shapes:"Expressive/readable shapes",palette:"Palette/cluster quality",appeal:"Overall appeal"})[k]),s=document.createElement("select");s.id="batch-rating-"+k;s.append(new Option("Unrated / skipped",""));for(let i=1;i<=5;i++)s.append(new Option(i,i));l.append(s);el("rating-fields").append(l);}
   el("rating").oninput=()=>ratingDirty=true;
   on("save-rating",async()=>{const ratings=Object.fromEntries(labels.map(k=>[k,val("rating-"+k)?Number(val("rating-"+k)):null]));const next=await api(base()+"/attempts/"+selected+"/rate",{ratings,comments:val("comments"),favourite:el("favourite").checked});ratingDirty=false;render(next);});
   on("pin",()=>{pinned=pinned===selected?null:selected;review();});
-  on("fork",async()=>{const a=record.attempts.find(a=>a.id===selected);const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");const state=await api(base()+"/attempts/"+a.id+"/fork",{digest:a.review_digest,request_id});applyExperiment(state,true);await refreshList();toggle(false);});
+  on("fork",async()=>{const a=record.attempts.find(a=>a.id===selected);const request_id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");const state=await api(base()+"/attempts/"+a.id+"/fork",{digest:a.review_digest,request_id});applyExperiment(state,true);await refreshList();toggle(false);refinePath();});
   $("batch-toggle").onclick=()=>action(async()=>{toggle(!shown);if(shown)await list();});
-  window.pixerrBatch={restore:async()=>{
+  window.pixerrBatch={close:()=>toggle(false),restore:async()=>{
     choices("sizes",["16","32","64"],["32"]);choices("strategies",["freehand","guided","hybrid"],["freehand","guided","hybrid"]);choices("models",pairs,["gpt-6.2-sol/medium"]);
     el("prompts").value=capabilities.default_direction;el("mode").querySelector('[value="live"]').disabled=!capabilities.live_enabled;
     if(localStorage.getItem("pixerr-batch-open")==="1"){toggle(true);await list();const id=localStorage.getItem("pixerr-batch-id");if(id&&[...el("list").options].some(o=>o.value===id))render(await api("/api/batches/"+id));}changeCount();

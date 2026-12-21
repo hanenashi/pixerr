@@ -1,7 +1,7 @@
 # PIXERR Lab — next-pass roadmap (L2D and later)
 
 Updated: 2026-12-21
-Status: L1–L2C implemented; owner has completed and shared a real 24-job batch privately. L2D usability and complete review exports is the next approved development milestone. L2E rectangular canvases and L3 artist/preprocessing research remain proposals.
+Status: L1–L2C implemented; owner has completed and shared a real 24-job batch privately. L2D usability and complete review exports are implemented and verified using synthetic mock jobs. L2E rectangular canvases and L3 artist/preprocessing research remain proposals.
 Keep the Lab an experimental instrument rather than starting Android or
 a persistent AI service.
 
@@ -326,7 +326,7 @@ the grid and better deterministic preprocessing are promising follow-ons;
 do not introduce them as confounding changes in this milestone. The Lab
 should let the evidence guide those decisions.
 
-## 5. L2D — Usability-first Lab and complete review exports (next)
+## 5. L2D — Usability-first Lab and complete review exports (implemented)
 
 ### Findings and scope
 
@@ -631,8 +631,8 @@ persistent artist session (M3) and Android (M4).
 
 ## 8. Scope, integration and stopping point
 
-L2A, L2B and L2C are complete. L2D is next: simplify existing controls,
-compact native viewing, and preserve complete, review-friendly exports.
+L2A, L2B, L2C and L2D are complete. L2D simplified existing controls,
+added compact native viewing and complete review-friendly exports.
 L2E rectangles/framing and L3 artist/preprocessing research are deferred
 until further evidence and owner approval. Preserve the manual one-shot
 workflow and its consent.

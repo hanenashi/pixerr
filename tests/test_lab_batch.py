@@ -1,5 +1,7 @@
 """Synthetic batch acceptance and accounting regressions; no real inference."""
 import copy
+import csv
+from scripts.verify_review_zip import verify
 import io
 import json
 import zipfile
@@ -95,6 +97,9 @@ class BatchTests(unittest.TestCase):
             self.assertIsNotNone(attempt["started"])
         self.assert_source_unchanged()
         self.assertEqual(len(self.store.list()),1)
+        path=Path(self.directory.name)/"review.zip"
+        path.write_bytes(self.store.batches.export(saved["id"],False))
+        self.assertEqual(verify(path),(24,26,3))
 
     def test_results_rating_fork_and_export(self):
         record=self.create(repeats=1)
@@ -104,7 +109,7 @@ class BatchTests(unittest.TestCase):
         batch=self.store.batches
         bid, aid=saved["id"], attempt["id"]
         ratings={"recognizability":4,"shapes":None,"palette":3,"appeal":5}
-        batch.rate(bid,aid,{"ratings":ratings,"comments":"Synthetic","favourite":True},SESSION)
+        batch.rate(bid,aid,{"ratings":ratings,"comments":"=Synthetic \"quote\"\nline","favourite":True},SESSION)
         view=batch.get(bid,SESSION)
         self.assertEqual(view["attempts"][0]["ratings"],ratings)
         group=next(g for g in view["groups"] if g["ratings"]["appeal"]["known"])
@@ -123,13 +128,28 @@ class BatchTests(unittest.TestCase):
         self.assertNotEqual(second["id"],fork["id"])
         self.assertEqual(self.store.load(second["id"])["workspace"]["grid"],attempt["grid"])
         self.assert_source_unchanged()
+        # Simulate a pre-L2D stored plan and confirm export never rewrites it.
+        legacy=batch.load(bid)
+        legacy["plan"].pop("question",None)
+        legacy["plan"].pop("source_profile",None)
+        legacy["plan_digest"]=digest(canonical(legacy["plan"]).encode())
+        batch.save(legacy)
+        before=batch.file(bid,"batch.json").read_bytes()
         for include in (False,True):
-            with zipfile.ZipFile(io.BytesIO(batch.export(bid,include))) as bundle:
+            raw=batch.export(bid,include)
+            path=Path(self.directory.name)/"legacy.zip"
+            path.write_bytes(raw)
+            verify(path)
+            self.assertEqual(batch.file(bid,"batch.json").read_bytes(),before)
+            with zipfile.ZipFile(io.BytesIO(raw)) as bundle:
                 self.assertEqual("source.png" in bundle.namelist(),include)
                 manifest=json.loads(bundle.read("manifest.json"))
                 self.assertNotIn("approval",manifest)
                 self.assertEqual(manifest["attempts"][0]["ratings"],ratings)
                 self.assertIn("contact-sheet.svg",bundle.namelist())
+                rows=list(csv.DictReader(io.StringIO(bundle.read("report.csv").decode())))
+                self.assertTrue(rows[0]["comments"].startswith("'="))
+                self.assertEqual(manifest["attempts"][0]["comments"],'=Synthetic "quote"\nline')
                 self.assertEqual(bundle.read(f"candidates/{aid}-1x.png"),batch.image(bid,"candidate",1,aid))
 
     def test_deadline_does_not_dispatch_outside_budget(self):
@@ -189,6 +209,9 @@ class BatchTests(unittest.TestCase):
         self.assertEqual([a["failure_kind"] for a in saved["attempts"][:3]],["invalid","timeout","provider"])
         self.assertEqual(sum(a.get("started") is not None for a in saved["attempts"]),3)
         self.assertEqual(sum(a["status"]=="cancelled" for a in saved["attempts"]),3)
+        path=Path(self.directory.name)/"failed.zip"
+        path.write_bytes(self.store.batches.export(record["id"],False))
+        self.assertEqual(verify(path)[0],6)
         self.assert_source_unchanged()
 
     def test_cancel_restart_and_remaining_reapproval(self):
@@ -200,10 +223,15 @@ class BatchTests(unittest.TestCase):
         saved["attempts"][0].update(status="running",started=time.time())
         saved["approval"]["consumed"]=True
         self.store.batches.save(saved)
+        path=Path(self.directory.name)/"partial.zip"
+        path.write_bytes(self.store.batches.export(record["id"],False))
+        self.assertEqual(verify(path)[0],6)
         self.store.close()
         self.store=LabStore(self.directory.name,mock_runner=self.mock)
         interrupted=self.store.batches.get(record["id"],SESSION)
         self.assertEqual(interrupted["status"],"interrupted")
+        path.write_bytes(self.store.batches.export(record["id"],False))
+        self.assertEqual(verify(path)[0],6)
         self.assertEqual(interrupted["counts"]["started"],1)
         self.assertEqual(interrupted["counts"]["unknown"],1)
         self.assertEqual(len(self.calls),0)

@@ -242,9 +242,10 @@ class BatchLab(BatchResults):
             for order, run in enumerate(runs, 1):
                 run["order"] = order
             plan = {"version": 1, **settings, "name": text(data.get("name"),80,"batch name"),
-                    "source_experiment": experiment, "source": source["source"],
+                    "source_experiment": experiment, "source": source["source"], "source_profile":source.get("profile"),
                     "framing": source["framing"], "instructions":source["instructions"],
                     "reference_sha256":digest(frame), "original_sha256":digest(original),
+                    "question": text(data.get("question","Custom"),120,"research question"),
                     "conditions": conditions, "runs":runs, "execution_order":"deterministic shuffle"}
             record = self.new_record(batch_id, plan, session)
             atomic_write(directory / "batch.json", canonical(record).encode())

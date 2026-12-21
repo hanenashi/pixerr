@@ -7,7 +7,39 @@ let capabilities, experiment = null, selectedId = null;
 let draftId = null, palette = [], locks = [], setupVersion = 0, paletteVersion = 0;
 let setupLoading = false, suggesting = false, previewReady = false, previewVersion = 0;
 let previewTimer, previewInFlight = false, polling = false, pending = false;
-let desiredCount = 12;
+let desiredCount = 12, paletteSource="Source-derived", refineMode=false;
+const profiles = {
+  custom:{size:32,count:12,strategy:"freehand",framing:"match",intent:"Neutral editable setup"},
+  character:{size:32,count:12,strategy:"freehand",framing:"freedom",intent:"Emphasize expressive features and silhouette",direction:"Simplify shapes, exaggerate characteristic features and use deliberate colour clusters."},
+  faithful:{size:32,count:12,strategy:"guided",framing:"match",intent:"Retain pose and proportions while cleaning contours",direction:"Preserve recognizable pose, expression and proportions; simplify noisy details."},
+  sprite:{size:16,count:8,strategy:"freehand",framing:"freedom",intent:"Readable compact silhouette",direction:"Prioritize a clear silhouette, distinctive features and coherent colour clusters."},
+  retro:{size:32,count:12,strategy:"hybrid",framing:"match",intent:"Use a deliberate retro composition and clusters",direction:"Shape coherent stepped contours and a restrained retro colour treatment."},
+  scene:{size:64,count:16,strategy:"hybrid",framing:"match",intent:"Preserve major scene masses and composition",direction:"Simplify large scene masses and retain distinctive foreground and background shapes."}
+};
+function resolvedSetup(){
+  const count=palette.length||desiredCount;
+  $("setup-resolved").textContent=`${$("size").value}×${$("size").value} · ${paletteSource} · ${count} opaque colours · ${$("setup-strategy").value} · ${$("framing").value} · ${$("model").value||"Choose model"}/${$("effort").value||"Choose effort"} · ${$("instructions").value}`;
+}
+function applyProfile(){
+  const p=profiles[$("profile").value];
+  $("profile-intent").textContent=p.intent;
+  $("size").value=p.size;$("framing").value=p.framing;$("setup-strategy").value=p.strategy;
+  $("instructions").value=p.direction||capabilities.default_direction;
+  setCount(p.count);
+  if(draftId){locks=palette.map(()=>false);regenerate();}
+  resolvedSetup();
+}
+function refinePath(){
+  refineMode=true; $("workbench").classList.add("refine-mode");
+  window.pixerrBatch?.close();
+  if(experiment){
+    if(experiment.accepted_id&&selectedJob()?.status!=="completed")selectedId=experiment.accepted_id;
+    $("setup-panel").open=false;renderCandidate();renderHistory();changeMode();
+    $("artist-controls").scrollIntoView({block:"start"});
+  }else{
+    $("setup-panel").open=true;$("experiment-list").focus();
+  }
+}
 let candidateReady = false, candidateUrl = "";
 
 async function api(route, data) {
@@ -76,6 +108,7 @@ function discardDraft(id) {
   if (id) api(`/api/setup/${id}/discard`, {}).catch(() => {});
 }
 function resetSetup() {
+  refineMode=false;paletteSource="Source-derived";$("workbench").classList.remove("refine-mode");
   setupVersion++; paletteVersion++; previewVersion++;
   clearTimeout(previewTimer);
   discardDraft(draftId);
@@ -102,6 +135,7 @@ function resetSetup() {
   $("history-list").replaceChildren(); $("history-empty").hidden = false; $("rating-form").hidden = true;
   $("export-link").removeAttribute("href"); $("export-link").classList.add("disabled");
   $("include-source").checked = false; localStorage.removeItem("pixerr-experiment");
+   $("profile").value="custom";$("setup-strategy").value="freehand";$("profile-intent").textContent=profiles.custom.intent;resolvedSetup();
   error(); updateControls();
 }
 function hexColor(rgba) {
@@ -158,6 +192,7 @@ function setCount(value) {
   localStorage.setItem("pixerr-colour-count", String(value));
 }
 function editColor(index, color) {
+  paletteSource="Edited palette";
   color = color.toLowerCase();
   if (palette.some((existing, i) => i !== index && existing === color)) {
     error("That colour is already in the palette."); return false;
@@ -184,6 +219,7 @@ function mergeSuggestions(result) {
   countMessage(result); renderPalette(); schedulePreview();
 }
 async function regenerate() {
+  paletteSource=locks.some(Boolean)?"Source-derived + locks":"Source-derived";
   if (!draftId || setupLoading) return;
   if (locks.filter(Boolean).length > desiredCount) {
     error("Unlock swatches before reducing below the locked count."); return;
@@ -254,10 +290,12 @@ function showDraft(result, name, duplicate = false) {
   palette = result.palette.slice(1).map(hexColor);
   locks = duplicate ? result.palette_locks : palette.map(() => false);
   if (duplicate) {
+    paletteSource=result.profile?.palette_source||"Saved palette";
     setCount(palette.length); $("name").value = result.name; $("size").value = String(result.size);
     $("framing").value = result.framing; $("instructions").value = result.instructions;
     $("palette-status").textContent = "Copied palette and locks. Edit or regenerate for the new experiment.";
-  } else countMessage(result);
+    $("profile").value=result.profile?.id||"custom";$("setup-strategy").value=result.profile?.strategy||"freehand";
+  } else {paletteSource="Source-derived";countMessage(result);}
   $("upload-name").textContent = name;
   const url = `/api/setup/${draftId}/source`;
   $("upload-preview").src = url; $("upload-preview").hidden = false; $("upload-placeholder").hidden = true;
@@ -317,6 +355,7 @@ async function refreshList() {
   select.replaceChildren(new Option("Saved experiments", ""));
   for (const record of list) select.append(new Option(`${record.name} · ${record.size}×${record.size}`, record.id));
   if (experiment) select.value = experiment.id;
+  $("reuse-source").replaceChildren(new Option("Choose saved experiment",""),...list.map(e=>new Option(e.name,e.id)));
   return list;
 }
 function applyExperiment(state, initial = false, newJob = false) {
@@ -327,20 +366,20 @@ function applyExperiment(state, initial = false, newJob = false) {
     selectedId = state.jobs.at(-1)?.id ?? null;
     $("setup-form").hidden = true; $("fixed-settings").hidden = false;
     $("setup-panel").open = window.innerWidth >= 701;
-    $("zoom").value = window.innerWidth < 701 ? String(Math.min(8, Math.max(2, 128 / state.size))) : "8";
+    $("zoom").value = "2";
     $("region-enabled").checked = false; $("region-panel").open = false;
     $("x0").value = "0"; $("y0").value = "0";
     $("x1").value = String(Math.floor(state.size / 2)-1); $("y1").value = $("x1").value;
     for (const id of ["x0","y0","x1","y1"]) $(id).max = state.size - 1;
     $("direction").value = ""; $("consent").checked = false; $("refine-consent").checked = false;
-    $("strategy").value = "freehand"; changeMode();
+    $("strategy").value = state.profile?.strategy || "freehand"; $("artist-mode").value="mock"; changeMode();
     $("include-source").checked = false; candidateUrl = ""; candidateReady = false;
     localStorage.setItem("pixerr-experiment", state.id);
   }
   if (newJob) selectedId = state.jobs.at(-1)?.id ?? null;
   if (!state.jobs.some(job => job.id === selectedId)) selectedId = state.jobs.at(-1)?.id ?? null;
   $("experiment-title").textContent = state.name;
-  $("experiment-subtitle").textContent = `${state.size}×${state.size} · ${state.palette.length-1} opaque colours · revision ${state.revision}`;
+  $("experiment-subtitle").textContent = `${state.size}×${state.size} · ${state.palette.length-1} opaque colours · revision ${state.revision}`+(state.parent?" · Forked reviewed candidate":"");
   $("fixed-info").textContent = `${state.size}×${state.size} · ${state.framing === "match" ? "Match margins" : "Artistic freedom"}`;
   const fixed = $("fixed-palette");
   fixed.replaceChildren(item("span", "0", "swatch checker"));
@@ -409,6 +448,7 @@ function updateZoom() {
     const image = stage.querySelector("img");
     image.style.width = width + "px"; image.style.height = width + "px";
   });
+  $("comparison-content").classList.toggle("compact-art",zoom<=2);
   showRegion();
 }
 function region() {
@@ -464,6 +504,8 @@ function updateExport() {
   $("export-link").classList.remove("disabled");
 }
 function updateControls() {
+  if(capabilities)resolvedSetup();
+  if(experiment)$("artist-resolved").textContent=`${experiment.size}×${experiment.size} · ${experiment.profile?.palette_source||"Fixed palette"} · ${experiment.palette.length-1} opaque colours · ${refineMode?"Accepted refinement":$("strategy").value} · ${$("model").value}/${$("effort").value} · ${experiment.framing} · Instructions: ${experiment.instructions} · Job direction: ${$("direction").value||"(none)"}`;
   const active = activeJob(), live = $("artist-mode").value === "live";
   $("create").disabled = pending || !draftId || setupLoading || suggesting || !previewReady;
   $("regenerate").disabled = !draftId || setupLoading || suggesting;
@@ -487,6 +529,8 @@ function updateControls() {
   $("cancel").hidden = !active;
   $("cancel").disabled = pending;
   $("accept").disabled = pending || Boolean(active) || !selectedPending() || !candidateReady;
+  $("manual-fork").hidden = !selectedJob() || selectedJob().status!=="completed" || selectedId===experiment?.accepted_id;
+  $("manual-fork").disabled = pending || !candidateReady;
   $("reject").disabled = pending || !selectedJob() || selectedJob().status !== "completed" || Boolean(selectedJob().decision);
   $("job-status").textContent = active?.status || "Ready";
   $("activity").textContent = active ? `${active.mode} ${active.refine ? "refinement" : "draft"} · ${Math.max(0, Math.floor(Date.now()/1000-(active.started||active.created)))}s elapsed` : "";
@@ -525,7 +569,7 @@ async function initialize() {
   $("mode-badge").textContent = "Mock mode";
   $("artist-mode").querySelector('option[value="live"]').disabled = !capabilities.live_enabled;
   $("capability").textContent = `${capabilities.cli} · CLI authentication ${capabilities.authenticated ? "available" : "unavailable"} · ${capabilities.live_enabled ? "live preflight passed" : "mock-only startup"}`;
-  $("batch-toggle").hidden = false;
+  $("batch-toggle").hidden = false; $("refine-path").hidden=false;
   const previous = localStorage.getItem("pixerr-experiment");
   populateModels(); resetSetup();
   const list = await refreshList();
@@ -560,9 +604,14 @@ $("login-form").addEventListener("submit", async event => {
   catch (err) { $("login-error").textContent = err.message; }
 });
 $("logout").addEventListener("click", async () => { try { await api("/api/logout", {}); location.reload(); } catch (err) { error(err.message); } });
-$("new-experiment").addEventListener("click", resetSetup);
+$("new-experiment").addEventListener("click",()=>{window.pixerrBatch?.close();resetSetup();});
+$("refine-path").addEventListener("click",refinePath);
+$("profile").addEventListener("change",applyProfile);$("profile-reset").addEventListener("click",applyProfile);
+$("setup-form").addEventListener("input",resolvedSetup);
+$("manual-backdrop").addEventListener("change",()=>{$("comparison-content").dataset.backdrop=$("manual-backdrop").value;});
 $("new-from-setup").addEventListener("click", resetSetup);
 $("experiment-list").addEventListener("change", async event => {
+  window.pixerrBatch?.close();
   const id = event.target.value;
   if (!id) { resetSetup(); return; }
   await action(async () => { applyExperiment(await api("/api/experiments/" + id), true); });
@@ -588,6 +637,7 @@ $("color-count").addEventListener("change", () => {
 $("regenerate").addEventListener("click",regenWithError);
 function regenWithError() { error(); regenerate(); }
 $("preset").addEventListener("click", () => {
+  paletteSource="M2 retro";
   if (locks.some(Boolean)) { error("Unlock swatches before replacing the palette with M2."); return; }
   paletteVersion++; suggesting = false; palette = [...m2Palette]; locks = palette.map(()=>false);
   setCount(palette.length); $("palette-status").textContent = "Explicit M2 bird preset.";
@@ -600,6 +650,7 @@ $("unlock-all").addEventListener("click", () => {
 });
 $("add-color").addEventListener("click", () => editColor(palette.length,$("manual-color").value));
 $("remove-color").addEventListener("click", () => {
+  paletteSource="Edited palette";
   const index = locks.lastIndexOf(false);
   if (index < 0 || palette.length <= 4) return;
   paletteVersion++; suggesting = false; palette.splice(index,1); locks.splice(index,1);
@@ -609,6 +660,16 @@ $("setup-reference").addEventListener("click",sampleReference);
 $("sample-zoom").addEventListener("change",sizeSetupPreview);
 $("size").addEventListener("change", () => { sizeSetupPreview(); if (draftId) schedulePreview(); });
 window.addEventListener("resize", sizeSetupPreview);
+$("reuse-reference").addEventListener("click",()=>action(async()=>{
+  const id=$("reuse-source").value;if(!id)throw Error("Choose a saved reference");
+  const result=await api("/api/experiments/"+id+"/duplicate",{});
+  resetSetup();showDraft(result,result.name,true);
+}));
+$("manual-fork").addEventListener("click",()=>action(async()=>{
+  const job=selectedJob();if(!job||!candidateReady)throw Error("Preview the candidate first");
+  const state=await api(path("/jobs/"+job.id+"/fork"),{digest:job.review_digest});
+  applyExperiment(state,true);await refreshList();refinePath();
+}));
 $("duplicate-setup").addEventListener("click", () => action(async()=>{
   const result = await api(path("/duplicate"),{});
   resetSetup(); showDraft(result,result.name,true);
@@ -617,7 +678,7 @@ $("setup-form").addEventListener("submit", event => {
   event.preventDefault(); action(async () => {
     if (!draftId || !previewReady) throw new Error("Wait for a valid baseline preview");
     const data = {name:$("name").value, size:Number($("size").value), palette:rgbaPalette(),
-      framing:$("framing").value, instructions:$("instructions").value, source_id:draftId, palette_locks:locks};
+      framing:$("framing").value, instructions:$("instructions").value, source_id:draftId, palette_locks:locks,profile:{id:$("profile").value,version:1,strategy:$("setup-strategy").value,palette_source:paletteSource}};
     const state = await api("/api/experiments",data);
     discardDraft(draftId); draftId = null; previewVersion++; previewReady = false;
     applyExperiment(state,true); await refreshList();
